@@ -29,17 +29,147 @@ from qcs_analyzer.allan_deviation import (
     allan_deviation_estimator_tau_input,
 )
 from qcs_analyzer.global_freq_analysis import global_freq_alignment, global_freq_alignment_g2
+from qcs_analyzer.freq_test import (
+    plot_photon_virtual_clock,
+    scan_photon_virtual_clock_ppm,
+)
 
 __all__ = _QCS_ANALYZER_PUBLIC_API
 
+# MODE = "Process"
+# MODE = "Trace"
+# MODE = "G2"
+MODE = "Freq_Test"
+
 
 if __name__ == "__main__":
-    # timetag_to_h5_sep()
-    # timetag_to_h5_sep(align_triggers=False)
-    # timetag_to_h5_TTXonly()
-    # timetag_to_h5_divider(divider=10)
-    # truncate_timetag_sep(2)
-    # sys.exit()
+    if MODE == "Process":
+        # timetag_to_h5_sep()
+        # timetag_to_h5_sep(align_triggers=False)
+        # timetag_to_h5_TTXonly()
+        # timetag_to_h5_divider(divider=10)
+        truncate_timetag_sep(0.1)
+        sys.exit()
+    else:
+        t1_ps, ch1, t2_ps, ch2, filename = load_timetag_sep()
+        print(r"Data import complete.")
+
+        # hh_ch6_raw_ps = t2_ps[ch2 == 6].copy()
+        hh_ch6_raw_ps = t1_ps[ch1 == 1].copy()
+
+        t1_ps, ch1, t2_ps, ch2, details = timetag_correction_sep(
+            t1_ps, ch1, t2_ps, ch2,
+            ch_qutag=3,
+            ch_hh=7,
+            return_parameters=True,
+            correction_mode="first",
+            # correction_mode="global",
+            # correction_mode="per_trigger",
+        )
+        # t_ps = t2_ps[ch2==6]
+        # t_ps = t_ps [t_ps < 1_000_000_000_000]
+        # print(t_ps[-1])
+
+        if MODE == "Trace":
+            Ta_s = 2.0
+            qcs_result = qcs_kernal_sep(
+                t1_ps,
+                ch1,
+                t2_ps,
+                ch2,
+        
+                Ta_s_init=Ta_s,
+                tau_ps_init=29491209,
+                # tau_ps_init=28991684,
+                tau_rt_ps_init=58968630,
+        
+                fit_curve="g2calib_2",
+                time_bin_ps_init=20,
+                # Ta_s_max=10,
+                Ta_s_max=Ta_s,
+                tau_span_ps_init=1000e3,
+        
+                # Ta_ref_s=0.1,
+                Ta_ref_s=Ta_s,
+                # show_fit=True,
+                # second_order_fit=True,
+        
+                # Ta_rt_s_max=30,
+                Ta_rt_s_max=Ta_s,
+        
+                Freq = 50e6,
+        
+                T_calib = 67758.085,
+                T_calib_rt = 107332.02,
+            )
+            save_dict_npz(qcs_result)
+            sys.exit()
+
+        elif MODE == "G2":
+            results = g2_process_sep(
+                t1_ps[ch1==1],
+                t2_ps[ch2==6],
+                # t1_ps[ch1==2],
+                # t_center=67.754,
+                # t_center=107.32,
+                t_center=29489.62,
+                # t_center=58968.63,
+                t_stop=10,
+                t_span=500,
+                # t_span=50,
+                time_bin=0.02,
+                # time_bin=2,
+                sig_half=5.0,
+                freq=50e6,
+                filename=filename,
+            )
+            g2_plot(results=results)
+            # save_g2_results(results)
+            sys.exit()
+
+        elif MODE == "Freq_Test":
+            # plot_photon_virtual_clock(
+            #     hh_ch6_raw_ps,
+            #     rep_hz=49999982.5,
+            #     bins=256,
+            #     channel_name="HH ch1",
+            #     show_plot=True
+            # )
+            ppm_scan = scan_photon_virtual_clock_ppm(
+                hh_ch6_raw_ps,
+                nominal_rep_hz=50e6,
+                ppm_min=-0.001,
+                ppm_max=0.001,
+                ppm_step=0.00001,
+                bins=256,
+                channel_name="HydraHarp physical input 1",
+                show_live_plot=False,
+            )
+            period_ps = ppm_scan["period_ps"]
+            phase_ps = ppm_scan["phase_ps"]
+            counts = ppm_scan["counts"]
+            print(
+                f"Best scan point: {ppm_scan['best_ppm']:+.6f} ppm; "
+                f"repetition rate={ppm_scan['best_rep_hz']:.9f} Hz; "
+                f"period={period_ps:.6f} ps"
+            )
+
+        sys.exit()
+        # results = g2_process_sep(
+        #     t1_ps[ch1==3],
+        #     t2_ps[ch2==7],
+        #     t_center=0.0,
+        #     # t_stop=120,
+        #     t_span=50,
+        #     time_bin=0.005,
+        #     # time_bin=2,
+        #     sig_half=5.0,
+        #     freq=50e6,
+        #     filename=filename,
+        # )
+        # g2_plot(results=results)
+    
+        # load_time_dependent_results()
 
     # results = load_g2_results()
     # fit = fit_g2(
@@ -230,38 +360,4 @@ if __name__ == "__main__":
     # plt.show()
 
     sys.exit()
-    results = g2_process_sep(
-        t1_ps[ch1==1],
-        # t2_ps[ch2==6],
-        t1_ps[ch1==2],
-        # t_center=67.754,
-        # t_center=107.32,
-        # t_center=29489.62,
-        t_center=58968.63,
-        t_stop=10,
-        t_span=500,
-        # t_span=50,
-        time_bin=0.02,
-        # time_bin=2,
-        sig_half=5.0,
-        freq=50e6,
-        filename=filename,
-    )
-    g2_plot(results=results)
-    save_g2_results(results)
-
-    # results = g2_process_sep(
-    #     t1_ps[ch1==3],
-    #     t2_ps[ch2==7],
-    #     t_center=0.0,
-    #     # t_stop=120,
-    #     t_span=50,
-    #     time_bin=0.005,
-    #     # time_bin=2,
-    #     sig_half=5.0,
-    #     freq=50e6,
-    #     filename=filename,
-    # )
-    # g2_plot(results=results)
-
-    # load_time_dependent_results()
+    
