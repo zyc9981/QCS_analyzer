@@ -378,6 +378,7 @@ def global_freq_alignment_g2(
     t1_ps,
     t2_ps,
     *,
+    interval=1.0,
     sweep_range_ps_per_s=20000.0,
     sweep_center_ps_per_s=0.0,
     init_time_offset_range_ms=5.0,
@@ -389,13 +390,18 @@ def global_freq_alignment_g2(
 ):
     """Estimate relative clock skew by sweeping a g2 delay histogram.
 
+    Use only tags within the first ``interval`` seconds of the common time
+    origin (the earlier of the two first timestamps). The default is 1 second.
+    Pass ``interval=None`` to use the full inputs. The returned aligned stream
+    contains only the selected tags.
+
     First apply ``sweep_center_ps_per_s`` to stream 2 and use FFT cross-correlation
     of coarse timestamp histograms over ``+/-init_time_offset_range_ms`` to find
     the initial delay. Alternatively, pass ``(min_ms, max_ms)`` to search an
     explicit interval such as ``(20, 80)``. Then sweep
     skew over a fixed window centered on that bin's center, extending
     ``+/-time_offset_range_ns``. Initialization uses ``init_bin_number``
-    correlation-delay bins across the full initial delay span (default 10,000);
+    correlation-delay bins across the full initial delay span (default 20,000);
     the sweep uses ``max_bin_number`` bins.
     Each stage's bin width is its full delay span divided by the bin count.
     Trial skew corrections run from ``sweep_center_ps_per_s -
@@ -404,6 +410,10 @@ def global_freq_alignment_g2(
     original timestamps; the sweep does not apply the center correction twice.
 
     Initialization uses FFT cross-correlation of coarse binned event streams.
+    The plotted initial curve divides pair counts by the expected accidental
+    counts for the overlap at each lag, assuming stationary event rates.
+    The initial peak is selected by excess counts relative to the expected
+    counting noise. Raw initial counts are returned in ``init_g2_histogram``.
     Each sweep trial applies a linear time correction to stream 2 and calculates
     the pair-delay histogram with :func:`qcs_kernal.g2_histogram_numba`. The
     candidate with the strongest peak above the histogram background is kept.
@@ -441,6 +451,10 @@ def global_freq_alignment_g2(
         raise ValueError("Both timestamp arrays must contain at least two events.")
     if not np.all(np.isfinite(first)) or not np.all(np.isfinite(second)):
         raise ValueError("Timestamp arrays must contain only finite values.")
+    if interval is not None:
+        interval = float(interval)
+        if not np.isfinite(interval) or interval <= 0:
+            raise ValueError("interval must be a finite positive duration in seconds or None.")
 
     sweep_range_ps_per_s = float(sweep_range_ps_per_s)
     sweep_center_ps_per_s = float(sweep_center_ps_per_s)
@@ -483,6 +497,15 @@ def global_freq_alignment_g2(
     first = np.sort(first)
     second = np.sort(second)
     time_origin_ps = min(first[0], second[0])
+    if interval is not None:
+        cutoff_ps = interval * 1e12
+        first_stop = np.searchsorted(first - time_origin_ps, cutoff_ps, side="right")
+        second_stop = np.searchsorted(second - time_origin_ps, cutoff_ps, side="right")
+        if first_stop < 2 or second_stop < 2:
+            raise ValueError("The initial interval must contain at least two events from each stream.")
+        first = first[:first_stop]
+        second = second[:second_stop]
+
     first_ps = (first - time_origin_ps).astype(np.float64)
     second_ps = (second - time_origin_ps).astype(np.float64)
     correction_reference_ps = float(second_ps[0])
@@ -523,9 +546,35 @@ def global_freq_alignment_g2(
         correlation_circular[np.mod(init_lag_bins, n_fft)]
     ).astype(np.int64)
     init_centers_ps = init_lag_bins.astype(np.float64) * init_bin_width_ps
-    init_peak_index = int(np.argmax(init_histogram))
-    if init_histogram[init_peak_index] == 0:
+    if not np.any(init_histogram > 0):
         raise ValueError("No event pairs inside the initial delay range; cannot locate a peak.")
+
+    # At lag k, a pair joins bin i in the first stream to bin i + k in
+    # the second. Only their shifted support intersection contributes.
+    first_start, first_end = int(first_bin[0]), int(first_bin[-1]) + 1
+    second_start, second_end = int(second_bin[0]), int(second_bin[-1]) + 1
+    overlap_bins = np.maximum(
+        0,
+        np.minimum(first_end, second_end - init_lag_bins)
+        - np.maximum(first_start, second_start - init_lag_bins),
+    )
+    first_rate_per_bin = first.size / (first_end - first_start)
+    second_rate_per_bin = second.size / (second_end - second_start)
+    init_expected_counts = overlap_bins * first_rate_per_bin * second_rate_per_bin
+    init_normalized = np.divide(
+        init_histogram,
+        init_expected_counts,
+        out=np.full(init_histogram.shape, np.nan),
+        where=init_expected_counts > 0,
+    )
+    # A ratio alone can favor lags with very little overlap. Rank by excess
+    # over the expected baseline scaled by its counting noise instead.
+    init_peak_scores = np.where(
+        init_histogram > 0,
+        (init_histogram - init_expected_counts) / np.sqrt(np.maximum(init_expected_counts, 1.0)),
+        -np.inf,
+    )
+    init_peak_index = int(np.argmax(init_peak_scores))
     init_peak_delay_ps = float(init_centers_ps[init_peak_index])
     half_range_ps = time_offset_range_ns * 1e3
     edges_ps = np.linspace(
@@ -549,11 +598,12 @@ def global_freq_alignment_g2(
 
         init_figure, init_axis = plt.subplots(figsize=(10, 5))
         init_centers_ms = init_centers_ps * 1e-9
-        init_axis.plot(init_centers_ms, init_histogram, lw=1, label="Initial g2")
+        init_axis.plot(init_centers_ms, init_normalized, lw=1, label="Normalized initial g2")
         init_axis.axvline(
             init_peak_delay_ps * 1e-9, color="tab:red", linestyle="--",
             label=f"Selected peak: {init_peak_delay_ps * 1e-3:.3f} ns",
         )
+        init_axis.axhline(1.0, color="0.5", linestyle=":", label="Expected accidental baseline")
         init_axis.axvspan(
             edges_ps[0] * 1e-9, edges_ps[-1] * 1e-9,
             color="tab:orange", alpha=0.3,
@@ -564,7 +614,7 @@ def global_freq_alignment_g2(
             f"bin width={init_bin_width_ps * 1e-3:g} ns"
         )
         init_axis.set_xlabel("Delay t2 - t1 (ms)")
-        init_axis.set_ylabel("Pair count per bin")
+        init_axis.set_ylabel("Pair count / expected accidental count")
         init_axis.set_ylim(bottom=0)
         init_axis.grid(True, alpha=0.3)
         init_axis.legend()
@@ -730,6 +780,8 @@ def global_freq_alignment_g2(
         "init_bin_number": int(init_bin_number),
         "init_bin_centers_ns": init_centers_ps * 1e-3,
         "init_g2_histogram": init_histogram,
+        "init_g2_normalized": init_normalized,
+        "init_expected_counts": init_expected_counts,
         "sweep_delay_range_ps": np.array([edges_ps[0], edges_ps[-1]]),
         "sweep_skew_ps_per_s": coarse_x * 1e12,
         "sweep_scores": coarse_scores,

@@ -2068,6 +2068,10 @@ def timetag_correction_sep(
     through ``qutag_channel_max``; HydraHarp timestamps in ``t2_ps`` retain
     their scale. Both streams are referred to the first paired trigger.
     ``global`` mode removes events outside their shared corrected interval.
+    ``last`` mode pairs triggers from the end and uses the earliest matched
+    pair as time zero. It applies a constant offset and retains events between
+    each stream's first and last matched triggers, inclusive. It assumes the
+    final triggers match and the shared sequence has no missing or extra pulses.
 
     Return ``(corrected_t1_ps, ch1, corrected_t2_ps, ch2)`` and, when
     ``return_parameters`` is true, append the correction dictionary.
@@ -2083,11 +2087,13 @@ def timetag_correction_sep(
     ch_hh = int(ch_hh)
     qutag_channel_max = int(qutag_channel_max)
     correction_mode = str(correction_mode).lower()
-    if correction_mode not in ("per_trigger", "linear_fit", "global", "first"):
+    if correction_mode not in ("per_trigger", "linear_fit", "global", "first", "last"):
         raise ValueError(
-            "correction_mode must be 'per_trigger', 'linear_fit', 'global', or 'first'."
+            "correction_mode must be 'per_trigger', 'linear_fit', 'global', "
+            "'first', or 'last'."
         )
 
+    offset_only = correction_mode in ("first", "last")
     if correction_mode == "first":
         qutag_triggers = t1_ps[ch1 == ch_qutag]
         hydraharp_triggers = t2_ps[ch2 == ch_hh]
@@ -2105,17 +2111,24 @@ def timetag_correction_sep(
         )
 
     pair_count = min(len(qutag_triggers), len(hydraharp_triggers))
-    if correction_mode != "first" and pair_count < 2:
+    if not offset_only and pair_count < 2:
         raise ValueError(
             "At least two paired trigger events are required for per_trigger, "
             "linear_fit, or global correction."
         )
-    qutag_trigger_pairs = qutag_triggers[:pair_count]
-    hydraharp_trigger_pairs = hydraharp_triggers[:pair_count]
+    if correction_mode == "last":
+        qutag_trigger_start = len(qutag_triggers) - pair_count
+        hydraharp_trigger_start = len(hydraharp_triggers) - pair_count
+    else:
+        qutag_trigger_start = hydraharp_trigger_start = 0
+    qutag_trigger_pairs = qutag_triggers[qutag_trigger_start:qutag_trigger_start + pair_count]
+    hydraharp_trigger_pairs = hydraharp_triggers[
+        hydraharp_trigger_start:hydraharp_trigger_start + pair_count
+    ]
     qutag_reference_t_ps = qutag_trigger_pairs[0]
     hydraharp_reference_t_ps = hydraharp_trigger_pairs[0]
 
-    if correction_mode == "first":
+    if offset_only:
         local_time_scales = np.array([], dtype=float)
         overall_time_scale = 1.0
     else:
@@ -2136,7 +2149,7 @@ def timetag_correction_sep(
     qutag_event_timestamps = corrected_t1_ps[qutag_event_mask]
     applied_time_scale = overall_time_scale
 
-    if correction_mode == "first":
+    if offset_only:
         corrected_t1_ps[qutag_event_mask] = (
             qutag_event_timestamps - qutag_reference_t_ps + hydraharp_reference_t_ps
         )
@@ -2172,9 +2185,21 @@ def timetag_correction_sep(
         float(np.max(corrected_t1_ps[qutag_event_mask])),
         float(np.max(corrected_t2_ps)),
     )
-    if correction_mode == "global":
-        keep1 = (corrected_t1_ps >= 0.0) & (corrected_t1_ps <= shared_duration_ps)
-        keep2 = (corrected_t2_ps >= 0.0) & (corrected_t2_ps <= shared_duration_ps)
+    if correction_mode in ("global", "last"):
+        if correction_mode == "last":
+            # Each clock can measure a different duration between the same
+            # two pulses. Keep the endpoints on both streams without scaling.
+            qutag_end_ps = qutag_trigger_pairs[-1]
+            hydraharp_end_ps = hydraharp_trigger_pairs[-1]
+            keep1 = (t1_ps >= qutag_reference_t_ps) & (t1_ps <= qutag_end_ps)
+            keep2 = (t2_ps >= hydraharp_reference_t_ps) & (t2_ps <= hydraharp_end_ps)
+            shared_duration_ps = float(min(
+                qutag_end_ps - qutag_reference_t_ps,
+                hydraharp_end_ps - hydraharp_reference_t_ps,
+            ))
+        else:
+            keep1 = (corrected_t1_ps >= 0.0) & (corrected_t1_ps <= shared_duration_ps)
+            keep2 = (corrected_t2_ps >= 0.0) & (corrected_t2_ps <= shared_duration_ps)
         removed_outside_shared_interval = (
             len(corrected_t1_ps) - int(np.count_nonzero(keep1))
             + len(corrected_t2_ps) - int(np.count_nonzero(keep2))
@@ -2183,10 +2208,14 @@ def timetag_correction_sep(
         corrected_ch1 = ch1[keep1].copy()
         corrected_t2_ps = corrected_t2_ps[keep2]
         corrected_ch2 = ch2[keep2].copy()
+        event_summary = (
+            f"removed {removed_outside_shared_interval:,} events outside the shared interval."
+        )
     else:
         removed_outside_shared_interval = 0
         corrected_ch1 = ch1.copy()
         corrected_ch2 = ch2.copy()
+        event_summary = "kept all input events."
 
     correction = {
         "correction_mode": correction_mode,
@@ -2195,8 +2224,8 @@ def timetag_correction_sep(
         "qutag_reference_t_ps": qutag_reference_t_ps,
         "hydraharp_reference_t_ps": hydraharp_reference_t_ps,
         "paired_trigger_count": pair_count,
-        "qutag_trigger_skip_count": 0,
-        "hydraharp_trigger_skip_count": 0,
+        "qutag_trigger_skip_count": qutag_trigger_start,
+        "hydraharp_trigger_skip_count": hydraharp_trigger_start,
         "corrected_qutag_channel_max": qutag_channel_max,
         "shared_duration_ps": shared_duration_ps,
         "events_removed_outside_shared_interval": removed_outside_shared_interval,
@@ -2207,15 +2236,147 @@ def timetag_correction_sep(
         f"{pair_count:,} trigger pairs used, mode={correction_mode}, "
         f"applied Time Tagger X scale={applied_time_scale:.12g}, "
         f"reference {qutag_reference_t_ps:g} ps -> {hydraharp_reference_t_ps:g} ps; "
-        + (
-            f"removed {removed_outside_shared_interval:,} events outside the shared interval."
-            if correction_mode == "global"
-            else "kept all input events."
-        )
+        f"{event_summary}"
     )
     if return_parameters:
         return corrected_t1_ps, corrected_ch1, corrected_t2_ps, corrected_ch2, correction
     return corrected_t1_ps, corrected_ch1, corrected_t2_ps, corrected_ch2
+
+
+def timetag_correction_sep_short(
+    t1_ps,
+    ch1,
+    t2_ps,
+    ch2,
+    ch_qutag=3,
+    ch_hh=7,
+    qutag_channel_max=4,
+    time_start_s=240.0,
+    return_parameters=False,
+):
+    """Align the tail of two recordings by their last reference pulse.
+
+    time_start_s is elapsed time from the earliest incoming t1_ps timestamp.
+    Keep TTX triggers at or after that cutoff and pair them with the same
+    number of final HH triggers. Both streams are cropped between their first
+    and last matched triggers, and the first matched pair becomes time zero.
+    The correction is a constant offset, with the clock scale fixed at 1.
+
+    Returns the same arrays and optional correction dictionary as
+    timetag_correction_sep. HH must contain enough triggers for the TTX tail.
+    This assumes matching final pulses and no missing or extra shared triggers.
+    """
+    t1_ps, ch1 = np.asarray(t1_ps).ravel(), np.asarray(ch1).ravel()
+    t2_ps, ch2 = np.asarray(t2_ps).ravel(), np.asarray(ch2).ravel()
+    if len(t1_ps) != len(ch1) or len(t2_ps) != len(ch2):
+        raise ValueError("Each timestamp array must match its channel array in length.")
+    time_start_s = float(time_start_s)
+    if not np.isfinite(time_start_s) or time_start_s < 0:
+        raise ValueError("time_start_s must be finite and nonnegative.")
+    if len(t1_ps) == 0:
+        raise ValueError("t1_ps must contain events.")
+
+    # Add integer offsets as integers to preserve large integer timestamp origins.
+    cutoff_ps = np.min(t1_ps).item() + int(np.ceil(time_start_s * 1e12))
+    block_size = 1_000_000
+
+    def reference_pulses(times, channels, channel, cutoff=None):
+        pieces = []
+        for start in range(0, len(times), block_size):
+            block = times[start:start + block_size]
+            selected = channels[start:start + block_size] == channel
+            if cutoff is not None:
+                selected &= block >= cutoff
+            pieces.append(block[selected])
+        if not pieces:
+            return np.empty(0, dtype=times.dtype)
+        pulses = np.concatenate(pieces)
+        pulses.sort()
+        return pulses
+
+    ref1 = reference_pulses(t1_ps, ch1, int(ch_qutag), cutoff_ps)
+    trigger_count = len(ref1)
+    if trigger_count == 0:
+        raise ValueError("No Time Tagger X reference pulses remain after time_start_s.")
+    first1, last1 = ref1[0].item(), ref1[-1].item()
+    del ref1
+    ref2 = reference_pulses(t2_ps, ch2, int(ch_hh))
+    hh_trigger_count = len(ref2)
+    if hh_trigger_count < trigger_count:
+        raise ValueError(
+            f"HydraHarp has {hh_trigger_count} reference pulses, but the selected "
+            f"Time Tagger X tail requires {trigger_count}."
+        )
+    first2, last2 = ref2[-trigger_count].item(), ref2[-1].item()
+    del ref2
+
+    def crop_and_shift(times, channels, first, last, is_ttx=False):
+        # Count before allocating so each returned array is allocated once.
+        count = 0
+        before_cutoff = 0
+        for start in range(0, len(times), block_size):
+            block = times[start:start + block_size]
+            count += int(np.count_nonzero((block >= first) & (block <= last)))
+            if is_ttx:
+                before_cutoff += int(np.count_nonzero(block < cutoff_ps))
+        corrected = np.empty(count, dtype=np.float64)
+        corrected_channels = np.empty(count, dtype=channels.dtype)
+        offset = 0
+        has_ttx_events = False
+        for start in range(0, len(times), block_size):
+            block = times[start:start + block_size]
+            keep = (block >= first) & (block <= last)
+            selected_times = block[keep]
+            selected_channels = channels[start:start + block_size][keep]
+            stop = offset + len(selected_times)
+            # Subtract while integer inputs retain their integer precision.
+            corrected[offset:stop] = selected_times - first
+            corrected_channels[offset:stop] = selected_channels
+            if is_ttx:
+                ttx_events = (selected_channels >= 0) & (
+                    selected_channels <= int(qutag_channel_max)
+                )
+                has_ttx_events |= bool(np.any(ttx_events))
+                # Preserve the channel-range behavior of timetag_correction_sep.
+                corrected[offset:stop][~ttx_events] = (
+                    selected_times[~ttx_events].astype(np.float64) - first2
+                )
+            offset = stop
+        if is_ttx and not has_ttx_events:
+            raise ValueError("No Time Tagger X events match qutag_channel_max.")
+        return corrected, corrected_channels, before_cutoff
+
+    corrected_t1, corrected_ch1, before_cutoff = crop_and_shift(t1_ps, ch1, first1, last1, True)
+    corrected_t2, corrected_ch2, _ = crop_and_shift(t2_ps, ch2, first2, last2)
+    removed = (
+        len(t1_ps) - before_cutoff + len(t2_ps)
+        - len(corrected_t1) - len(corrected_t2)
+    )
+    print(
+        f"Timebase correction: {trigger_count:,} trigger pairs used, mode=last, "
+        "applied Time Tagger X scale=1; "
+        f"removed {removed:,} events outside the selected interval."
+    )
+    result = (corrected_t1, corrected_ch1, corrected_t2, corrected_ch2)
+    if return_parameters:
+        correction = {
+            "correction_mode": "last",
+            "time_scale": 1.0,
+            "local_time_scales": np.array([], dtype=float),
+            "qutag_reference_t_ps": first1,
+            "hydraharp_reference_t_ps": first2,
+            "paired_trigger_count": trigger_count,
+            "qutag_trigger_skip_count": 0,
+            "hydraharp_trigger_skip_count": hh_trigger_count - trigger_count,
+            "corrected_qutag_channel_max": int(qutag_channel_max),
+            "shared_duration_ps": float(min(last1 - first1, last2 - first2)),
+            "events_removed_outside_shared_interval": removed,
+            "timestamps_clipped_to_shared_interval": False,
+            "time_start_s": time_start_s,
+            "time_start_t1_ps": cutoff_ps,
+        }
+        return (*result, correction)
+    return result
 
 
 def load_timetag(filename=None, return_filename=False):

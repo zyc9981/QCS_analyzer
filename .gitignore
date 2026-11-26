@@ -8,3 +8,6 @@ __pycache__/
 
 # Optional: generated analysis data
 *.npz
+
+.jpg
+.png

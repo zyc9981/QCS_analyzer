@@ -21,6 +21,7 @@ from .analysis import (
     timetag_channel_time_difference,
     timetag_correction,
     timetag_correction_sep,
+    timetag_correction_sep_short,
 )
 from .cli import main
 from .config import (
@@ -77,6 +78,7 @@ __all__ = [
     "timetag_channel_time_difference",
     "timetag_correction",
     "timetag_correction_sep",
+    "timetag_correction_sep_short",
     "timetag_to_h5",
     "timetag_to_h5_divider",
     "timetag_to_h5_sep",

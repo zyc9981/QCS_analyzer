@@ -16,6 +16,7 @@ from ._implementation import (
     timetag_channel_time_difference,
     timetag_correction,
     timetag_correction_sep,
+    timetag_correction_sep_short,
 )
 
 __all__ = [
@@ -34,4 +35,5 @@ __all__ = [
     "timetag_channel_time_difference",
     "timetag_correction",
     "timetag_correction_sep",
+    "timetag_correction_sep_short",
 ]

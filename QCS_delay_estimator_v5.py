@@ -22,7 +22,7 @@ from qcs_analyzer import __all__ as _QCS_ANALYZER_PUBLIC_API
 from qcs_analyzer.analysis import g2_process_sep, timetag_correction_sep
 from qcs_analyzer.io import load_timetag, load_timetag_sep, timetag_to_h5_TTXonly
 from qcs_analyzer.results import save_time_dependent_results, save_dict_npz, load_dict_npz
-from qcs_analyzer.qcs_kernal import qcs_kernal_sep, qcs_plot
+from qcs_analyzer.qcs_kernal import qcs_kernal_sep, qcs_plot, qcs_kernal_sep_readonly
 from qcs_analyzer.allan_deviation import (
     allan_deviation_estimator_sep,
     allan_deviation_estimator_single_channel,
@@ -38,41 +38,54 @@ __all__ = _QCS_ANALYZER_PUBLIC_API
 
 # MODE = "Process"
 # MODE = "Trace"
+MODE = "Trace_readonly"
 # MODE = "G2"
-MODE = "Freq_Test"
+# MODE = "Freq_Test"
 
 
 if __name__ == "__main__":
     if MODE == "Process":
         # timetag_to_h5_sep()
-        # timetag_to_h5_sep(align_triggers=False)
+        timetag_to_h5_sep(align_triggers=False)
         # timetag_to_h5_TTXonly()
         # timetag_to_h5_divider(divider=10)
-        truncate_timetag_sep(0.1)
+        # truncate_timetag_sep(5)
         sys.exit()
     else:
         t1_ps, ch1, t2_ps, ch2, filename = load_timetag_sep()
         print(r"Data import complete.")
 
-        # hh_ch6_raw_ps = t2_ps[ch2 == 6].copy()
-        hh_ch6_raw_ps = t1_ps[ch1 == 1].copy()
+        t1_ps = t1_ps - t1_ps[0]
+        t2_ps = t2_ps - t2_ps[0]
 
-        t1_ps, ch1, t2_ps, ch2, details = timetag_correction_sep(
+        # hh_ch6_raw_ps = t2_ps[ch2 == 6].copy()
+        # hh_ch6_raw_ps = t1_ps[ch1 == 1].copy()
+
+        # t1_ps, ch1, t2_ps, ch2, details = timetag_correction_sep(
+        #     t1_ps, ch1, t2_ps, ch2,
+        #     ch_qutag=3,
+        #     ch_hh=7,
+        #     return_parameters=True,
+        #     # correction_mode="first",
+        #     correction_mode="last",
+        #     # correction_mode="global",
+        #     # correction_mode="per_trigger",
+        # )
+        t1_ps, ch1, t2_ps, ch2, details = timetag_correction_sep_short(
             t1_ps, ch1, t2_ps, ch2,
+            time_start_s=1,
             ch_qutag=3,
             ch_hh=7,
             return_parameters=True,
-            correction_mode="first",
-            # correction_mode="global",
-            # correction_mode="per_trigger",
         )
-        # t_ps = t2_ps[ch2==6]
-        # t_ps = t_ps [t_ps < 1_000_000_000_000]
-        # print(t_ps[-1])
+        # tref1 = t1_ps[ch1 == 3]
+        # tref2 = t2_ps[ch2 == 7]
+        # print(np.size(tref1))
+        # print(np.size(tref2))
 
         if MODE == "Trace":
             Ta_s = 2.0
-            qcs_result = qcs_kernal_sep(
+            qcs_result = qcs_kernal_sep_readonly(
                 t1_ps,
                 ch1,
                 t2_ps,
@@ -105,15 +118,69 @@ if __name__ == "__main__":
             save_dict_npz(qcs_result)
             sys.exit()
 
+        elif MODE == "Trace_readonly":
+
+            # result = global_freq_alignment_g2(
+            #     t1_ps[ch1 == 1],
+            #     t2_ps[ch2 == 6],
+            #     init_time_offset_range_ms=200,
+            #     init_bin_number=1_000_000,
+            #     sweep_center_ps_per_s=0,
+            #     sweep_range_ps_per_s=100,
+            #     coarse_steps=20,
+            #     time_offset_range_ns=1000,
+            #     show_plot=True,
+            # )
+            # print(f"Clock skew correction: {result['skew_s_per_s']:.3e} s/s")
+            # print(f"Relative offset: {result['offset_ps']:.1f} ps")
+            # t2_ps = t2_ps+ result['offset_ps']
+            # sys.exit()
+
+                
+            Ta_s = 2.0
+            qcs_result = qcs_kernal_sep_readonly(
+                t1_ps,
+                ch1,
+                t2_ps,
+                ch2,
+        
+                Ta_s_init=Ta_s,
+                # tau_ps_init=29491209,
+                # tau_rt_ps_init=58968630,
+        
+                fit_curve="g2calib_2",
+                time_bin_ps_init=10,
+                # Ta_s_max=10,
+                Ta_s_max=Ta_s,
+                tau_span_ps_init=1000e3,
+        
+                # Ta_ref_s=0.1,
+                Ta_ref_s=Ta_s,
+                # show_fit=True,
+        
+                # Ta_rt_s_max=30,
+                Ta_rt_s_max=Ta_s,
+        
+                Freq = 50e6,
+        
+                # T_calib = 67758.085,
+                # T_calib_rt = 107332.02,
+            )
+            save_dict_npz(qcs_result)
+            sys.exit()
+
         elif MODE == "G2":
             results = g2_process_sep(
-                t1_ps[ch1==1],
-                t2_ps[ch2==6],
+                # t1_ps[ch1==1],
+                t1_ps[ch1==3],
+                # t2_ps[ch2==6],
+                t2_ps[ch2==7],
                 # t1_ps[ch1==2],
                 # t_center=67.754,
                 # t_center=107.32,
-                t_center=29489.62,
+                # t_center=29489.62,
                 # t_center=58968.63,
+                t_center = 0.0,
                 t_stop=10,
                 t_span=500,
                 # t_span=50,
@@ -141,7 +208,7 @@ if __name__ == "__main__":
                 ppm_min=-0.001,
                 ppm_max=0.001,
                 ppm_step=0.00001,
-                bins=256,
+                bins=1024,
                 channel_name="HydraHarp physical input 1",
                 show_live_plot=False,
             )
@@ -154,22 +221,8 @@ if __name__ == "__main__":
                 f"period={period_ps:.6f} ps"
             )
 
-        sys.exit()
-        # results = g2_process_sep(
-        #     t1_ps[ch1==3],
-        #     t2_ps[ch2==7],
-        #     t_center=0.0,
-        #     # t_stop=120,
-        #     t_span=50,
-        #     time_bin=0.005,
-        #     # time_bin=2,
-        #     sig_half=5.0,
-        #     freq=50e6,
-        #     filename=filename,
-        # )
-        # g2_plot(results=results)
-    
-        # load_time_dependent_results()
+
+    sys.exit()
 
     # results = load_g2_results()
     # fit = fit_g2(
@@ -288,54 +341,6 @@ if __name__ == "__main__":
         # correction_mode="global",
         # correction_mode="per_trigger",
     )
-
-    # result = global_freq_alignment_g2(
-    #     t1_ps[ch1 == 1],
-    #     t2_ps[ch2 == 6],
-    #     init_time_offset_range_ms=50,
-    #     init_bin_number=500000,
-    #     sweep_center_ps_per_s=0,
-    #     sweep_range_ps_per_s=200,
-    #     coarse_steps=50,
-    #     time_offset_range_ns=1000,
-    #     show_plot=True,
-    # )
-    # print(f"Clock skew correction: {result['skew_s_per_s']:.3e} s/s")
-    # print(f"Relative offset: {result['offset_ps']:.1f} ps")
-    # sys.exit()
-
-    Ta_s = 2.0
-    qcs_result = qcs_kernal_sep(
-        t1_ps,
-        ch1,
-        t2_ps,
-        ch2,
-
-        Ta_s_init=Ta_s,
-        # tau_ps_init=29489620,
-        tau_ps_init=28991684,
-        tau_rt_ps_init=58968630,
-
-        fit_curve="g2calib_2",
-        time_bin_ps_init=20,
-        # Ta_s_max=10,
-        Ta_s_max=Ta_s,
-        tau_span_ps_init=2000e3,
-
-        # Ta_ref_s=0.1,
-        Ta_ref_s=Ta_s,
-        show_fit=True,
-        # second_order_fit=True,
-
-        # Ta_rt_s_max=30,
-        Ta_rt_s_max=Ta_s,
-
-        Freq = 50e6,
-
-        T_calib = 67758.085,
-        T_calib_rt = 107332.02,
-    )
-    save_dict_npz(qcs_result)
 
     # qcs_results = load_dict_npz()
     # fig1, axes = plt.subplots(3, 1, sharex=True, squeeze=False)
