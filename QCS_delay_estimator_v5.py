@@ -39,6 +39,7 @@ __all__ = _QCS_ANALYZER_PUBLIC_API
 # MODE = "Process"
 # MODE = "Truncate"
 # MODE = "Trace_readonly"
+MODE = "Trace_plot"
 # MODE = "G2"
 # MODE = "Freq_Test"
 
@@ -51,6 +52,9 @@ if __name__ == "__main__":
     elif MODE == "Truncate":
         truncate_timetag_sep(2)
         sys.exit()
+    elif MODE == "Trace_plot":
+        qcs_result = load_dict_npz()  # Select the saved NPZ file in a dialog.
+        qcs_plot(qcs_result)
     else:
         t1_ps, ch1, t2_ps, ch2, t3_ps, ch3, filename = load_timetag_sep(
             include_node2=True
@@ -104,7 +108,7 @@ if __name__ == "__main__":
             )
             save_dict_npz(qcs_result)
             sys.exit()
-
+        
         elif MODE == "G2":
             results = g2_process_sep(
                 t1_ps[ch1==1],

@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from qcs_analyzer.qcs_kernal import qcs_kernal_sep_readonly
+from qcs_analyzer.qcs_kernal import qcs_kernal_sep_readonly, qcs_plot
 
 
 class ThreeNodeReadonlyTests(unittest.TestCase):
@@ -54,6 +54,24 @@ class ThreeNodeReadonlyTests(unittest.TestCase):
             )
             for key in ("figure1", "figure2", "figure3"):
                 result[key].canvas.draw()
+            saved = {key: value for key, value in result.items()
+                     if not key.startswith("figure")}
+            with patch("matplotlib.pyplot.show"):
+                replotted = qcs_plot(saved)
+            for key in ("figure1", "figure2", "figure3"):
+                original_axes = result[key].axes
+                replotted_axes = replotted[key].axes
+                self.assertEqual(len(original_axes), len(replotted_axes))
+                for original, repeated in zip(original_axes, replotted_axes):
+                    self.assertEqual(len(original.lines), len(repeated.lines))
+                    self.assertEqual(original.get_ylabel(), repeated.get_ylabel())
+                    for first, second in zip(original.lines, repeated.lines):
+                        np.testing.assert_array_equal(first.get_xdata(), second.get_xdata())
+                        np.testing.assert_array_equal(first.get_ydata(), second.get_ydata())
+                        self.assertEqual(first.get_color(), second.get_color())
+                        self.assertEqual(first.get_label(), second.get_label())
+                        self.assertEqual(first.get_markersize(), second.get_markersize())
+                replotted[key].canvas.draw()
         finally:
             plt.close("all")
 

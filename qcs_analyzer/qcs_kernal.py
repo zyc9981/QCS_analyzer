@@ -608,6 +608,41 @@ def qcs_kernal_sep_readonly(
     Ta_rt_s_records = Ta_rt_s_records[record_slice]
     acquisition_index = len(point_records)
 
+    results = {
+        "center": point_records,
+
+        "tau1": tau1_ps_records,
+        "tau1_rt": tau1_rt_ps_records,
+        "tau1_ref": tau1_ref_ps_records,
+        "epsilon1": epsilon1_ps_records,
+        "tau2": tau2_ps_records,
+        "tau2_rt": tau2_rt_ps_records,
+        "tau2_ref": tau2_ref_ps_records,
+        "epsilon2": epsilon2_ps_records,
+        
+        "Ta": Ta_s_records,
+        "Ta_rt": Ta_rt_s_records,
+
+    }
+    results.update(qcs_plot(results))
+    return results
+
+
+def qcs_plot(results):
+    """Plot saved traces using the same figures as the read-only kernel."""
+    if "tau1" not in results:
+        return _qcs_plot_two_nodes(results)
+
+    point_records = results["center"]
+    tau1_ps_records = results["tau1"]
+    tau2_ps_records = results["tau2"]
+    tau1_rt_ps_records = results["tau1_rt"]
+    tau2_rt_ps_records = results["tau2_rt"]
+    tau1_ref_ps_records = results["tau1_ref"]
+    tau2_ref_ps_records = results["tau2_ref"]
+    epsilon1_ps_records = results["epsilon1"]
+    epsilon2_ps_records = results["epsilon2"]
+
     # Fig1: one way details
     fig1, axes = plt.subplots(2, 1, sharex=True, figsize=(10, 7))
     time_s = point_records * 1e-12
@@ -618,11 +653,11 @@ def qcs_kernal_sep_readonly(
     ):
         tau_diff = tau - tau_ref
         ax.plot(time_s, tau - tau[0], "o-", color="#7FA6C4",
-                label=rf"$\tau_{node}$")
+                label=rf"$\tau_{node}$", ms=2)
         ax.plot(time_s, tau_ref - tau_ref[0], "o-", color="#D9A080",
-                label=rf"$\tau_{{{node},\mathrm{{ref}}}}$")
+                label=rf"$\tau_{{{node},\mathrm{{ref}}}}$", ms=2)
         ax.plot(time_s, tau_diff - tau_diff[0], "o-", color="#8FB39A",
-                label=rf"$\tau_{{{node},\mathrm{{diff}}}}$")
+                label=rf"$\tau_{{{node},\mathrm{{diff}}}}$", ms=2)
         ax.set_ylabel("Time Offset (ps)")
         ax.grid(True)
         ax.legend()
@@ -641,7 +676,7 @@ def qcs_kernal_sep_readonly(
     ):
         # tau_diff = tau - tau_ref
         ax.plot(time_s, tau - tau[0], "o-", color="#7FA6C4",
-                label=rf"$\tau_{{{node},\mathrm{{RT}}}}$")
+                label=rf"$\tau_{{{node},\mathrm{{RT}}}}$", ms=2)
         # ax.plot(time_s, tau_ref - tau_ref[0], "o-", color="#D9A080",
         #         label=rf"$\tau_{{{node},\mathrm{{ref}}}}$")
         # ax.plot(time_s, tau_diff - tau_diff[0], "o-", color="#8FB39A",
@@ -651,11 +686,11 @@ def qcs_kernal_sep_readonly(
         ax.legend()
     
     axes[1].set_xlabel("Time (s)")
-    fig1.tight_layout()
+    fig2.tight_layout()
 
 
     # Fig3: summaries
-    fig3, axes = plt.subplots(2, 1, sharex=True, figsize=(10, 7))
+    fig3, axes = plt.subplots(1, 2, sharex=True, figsize=(10, 7))
     time_s = point_records * 1e-12
     
     for ax, tau, tau_ref, epsilon, node in (
@@ -663,220 +698,35 @@ def qcs_kernal_sep_readonly(
         (axes[1], tau2_ps_records, tau2_ref_ps_records, epsilon2_ps_records, 2),
     ):
         tau_diff = tau - tau_ref
-        ax.plot(time_s, tau - np.mean(tau), "o-", color="#7FA6C4",
-                label=rf"$\tau_{node}$")
+        epsilon_diff = epsilon - tau_ref
+        ax.plot(time_s, tau - np.mean(tau), "-", color="#569FD6",
+                        label=rf"$\tau_{node}$", lw=1.25)
+        ax.plot(time_s, epsilon_diff - np.mean(epsilon_diff), "-", color="#D87474",
+                        label=rf"$\epsilon_{{{node},\mathrm{{diff}}}}$", lw=1.5)
+        # ax.plot(time_s, tau - np.mean(tau), "o-", color="#569FD6",
+        #         label=rf"$\tau_{node}$", ms=2)
         # ax.plot(time_s, tau_ref - tau_ref[0], "o-", color="#D9A080",
         #         label=rf"$\tau_{{{node},\mathrm{{ref}}}}$")
-        ax.plot(time_s, tau_diff - np.mean(tau_diff), "o-", color="#8FB39A",
-                label=rf"$\tau_{{{node},\mathrm{{diff}}}}$")
-        ax.plot(time_s, epsilon - np.mean(epsilon), "o-", color="#B38F8F",
-                label=rf"$\epsilon_{{{node},\mathrm{{diff}}}}$")
+        # ax.plot(time_s, tau_diff - np.mean(tau_diff), "o-", color="#8FB39A",
+        #         label=rf"$\tau_{{{node},\mathrm{{diff}}}}$", ms=2)
+        # ax.plot(time_s, epsilon_diff - np.mean(epsilon_diff), "o-", color="#D87474",
+        #         label=rf"$\epsilon_{{{node},\mathrm{{diff}}}}$", ms=2)
         ax.set_ylabel("Time Offset (ps)")
+        ax.set_ylim(-15, 15)
         ax.grid(True)
         ax.legend()
     
     axes[1].set_xlabel("Time (s)")
-    fig1.tight_layout()
+    fig3.tight_layout()
 
 
     print("tau1_diff", np.std(tau1_ps_records - tau1_ref_ps_records))
     print("tau2_diff", np.std(tau2_ps_records - tau2_ref_ps_records))
-    print("epsilon1", np.std(epsilon1_ps_records))
-    print("epsilon2", np.std(epsilon2_ps_records))
+    print("epsilon1_diff", np.std(epsilon1_ps_records - tau1_ref_ps_records))
+    print("epsilon2_diff", np.std(epsilon2_ps_records - tau2_ref_ps_records))
     print("tau1_ref", np.std(tau1_ref_ps_records))
     print("tau2_ref", np.std(tau2_ref_ps_records))
 
-    # # Fit using elapsed seconds for numerical stability.
-    # t_s = (point_records - point_records[0]) * 1e-12
-    # valid = np.isfinite(t_s) & np.isfinite(tau_ps_records)
-    # linear_fit = np.polyfit(t_s[valid], tau_ps_records[valid], 1)
-    # fluctuations1_ps = tau_ps_records[valid] - np.polyval(linear_fit, t_s[valid])
-    # std_ps = np.std(fluctuations1_ps)
-    # print(f"Detrended standard deviation: {std_ps:.3f} ps")
-    # t_s = (point_records - point_records[0]) * 1e-12
-    # valid = np.isfinite(t_s) & np.isfinite(tau_ref_ps_records)
-    # linear_fit = np.polyfit(t_s[valid], tau_ref_ps_records[valid], 1)
-    # fluctuations2_ps = tau_ref_ps_records[valid] - np.polyval(linear_fit, t_s[valid])
-    # std_ps = np.std(fluctuations2_ps)
-    # print(f"Detrended standard deviation: {std_ps:.3f} ps")
-
-    # fig4, ax5 = plt.subplots()
-    # ax5.plot(
-    #     point_records * 1e-12,
-    #     fluctuations1_ps,
-    #     "o-",
-    #     color="tab:orange",
-    #     label=r"$\tau$",
-    # )
-    # ax5.plot(
-    #     point_records * 1e-12,
-    #     fluctuations2_ps,
-    #     "o-",
-    #     color="tab:red",
-    #     label=r"$\epsilon_{diff}$",
-    # )
-    # ax5.set_xlabel("Record Points (s)")
-    # ax5.set_ylabel("Time (ps)")
-    # ax5.grid(True)
-    # ax5.legend()
-
     plt.show()
 
-    return {
-        "center": point_records,
-
-        "tau1": tau1_ps_records,
-        "tau1_rt": tau1_rt_ps_records,
-        "tau1_ref": tau1_ref_ps_records,
-        "epsilon1": epsilon1_ps_records,
-        "tau2": tau2_ps_records,
-        "tau2_rt": tau2_rt_ps_records,
-        "tau2_ref": tau2_ref_ps_records,
-        "epsilon2": epsilon2_ps_records,
-        
-        "Ta": Ta_s_records,
-        "Ta_rt": Ta_rt_s_records,
-
-        "figure1": fig1,
-        "figure2": fig2,
-        "figure3": fig3,
-    }
-
-
-
-def qcs_plot(results):
-    point_records = results["center"]
-    tau_ps_records = results["tau"]
-    tau_rt_ps_records = results["tau_rt"]
-    tau_ref_ps_records = results["tau_ref"]
-    tau_ref_uncertainty_ps_records = results["tau_ref_uncertainty"]
-    epsilon_ps_records = results["epsilon"]
-    Ta_s_records = results["Ta"]
-    Ta_rt_s_records = results["Ta_rt"]
-    sigma_records = results["sigma"]
-    sigma_rt_records = results["sigma_rt"]
-    CC_count_records = results["CC"]
-    CC_count_rt_records = results["CC_rt"]
-    tau_diff = results["tau_diff"]
-
-    # Fig1: one way details
-    fig1, axes = plt.subplots(5, 1, sharex=True, squeeze=False)
-    axes = axes[:, 0]
-
-    ax1 = axes[0]
-    ax1.plot(point_records * 1e-12, tau_ps_records - tau_ps_records[0], "o-")
-    ax1.set_ylabel(r"$\tau$ (ps)")
-    ax1.grid(True)
-
-    ax2 = axes[1]
-    ax2.plot(point_records * 1e-12, Ta_s_records, "o-")
-    ax2.set_ylabel(r"$T_a$ (s)")
-    ax2.grid(True)
-
-    ax3 = axes[2]
-    ax3.plot(point_records * 1e-12, sigma_records, "o-")
-    ax3.set_ylabel(r"$\sigma$ (ps)")
-    ax3.grid(True)
-
-    ax4 = axes[3]
-    ax4.plot(point_records * 1e-12, CC_count_records, "o-")
-    ax4.set_ylabel(r"CC")
-    ax4.grid(True)
-
-    ax5 = axes[4]
-    ax5.plot(point_records * 1e-12, tau_ref_ps_records - tau_ref_ps_records[0], "o-")
-    ax5.set_ylabel(r"$\tau_{ref}$ (ps)")
-    ax5.grid(True)
-
-    # ax6 = axes[5]
-    # ax6.plot(point_records * 1e-12, tau_ref_uncertainty_ps_records, "o-")
-    # ax6.set_ylabel(r"$\tau_{ref}$ (ps)")
-    # ax6.grid(True)
-
-    # tmp = tau_ref_ps_records - tau_ref_ps_records[0]
-    # tmp_idx = np.where(tmp > 100)[0]
-    # print(tmp_idx)
-
-    axes[-1].set_xlabel("Record Points (s)")
-    fig1.tight_layout()
-
-    # Fig2: two way details
-    fig2, axes = plt.subplots(4, 1, sharex=True, squeeze=False)
-    axes = axes[:, 0]
-
-    ax1 = axes[0]
-    ax1.plot(point_records * 1e-12, tau_rt_ps_records - tau_rt_ps_records[0], "o-")
-    ax1.set_ylabel(r"$\tau_{rt}$ (ps)")
-    ax1.grid(True)
-
-    ax2 = axes[1]
-    ax2.plot(point_records * 1e-12, Ta_rt_s_records, "o-")
-    ax2.set_ylabel(r"$T_{a_rt}$ (s)")
-    ax2.grid(True)
-
-    ax3 = axes[2]
-    ax3.plot(point_records * 1e-12, sigma_rt_records, "o-")
-    ax3.set_ylabel(r"$\sigma_{rt}$ (ps)")
-    ax3.grid(True)
-
-    ax4 = axes[3]
-    ax4.plot(point_records * 1e-12, CC_count_rt_records, "o-")
-    ax4.set_ylabel(r"CC")
-    ax4.grid(True)
-
-    axes[-1].set_xlabel("Record Points (s)")
-    fig2.tight_layout()
-
-    # Fig3: summaries
-    fig3, axes = plt.subplots(2, 1, sharex=True, squeeze=False)
-    axes = axes[:, 0]
-
-    tau_diff = tau_ps_records - tau_ref_ps_records
-    # tau_diff = np.delete(tau_diff, tmp_idx)
-    # point_records2 = np.delete(point_records, tmp_idx)
-    ax1 = axes[0]
-    ax1.plot(point_records * 1e-12, tau_diff - np.mean(tau_diff), "o-")
-    # ax1.plot(point_records2 * 1e-12, tau_diff - np.mean(tau_diff), "o-")
-    ax1.set_ylabel(r"$\tau$ (ps)")
-    ax1.grid(True)
-
-    ax2 = axes[1]
-    ax2.plot(point_records * 1e-12, epsilon_ps_records, "o-")
-    ax2.set_ylabel(r"$\epsilon$ (ps)")
-    ax2.grid(True)
-
-    # ax3 = axes[2]
-    # ax3.plot(point_records * 1e-12, CC_count_records, "o-")
-    # ax3.set_ylabel(r"CC")
-    # ax3.grid(True)
-
-    axes[-1].set_xlabel("Record Points (s)")
-    fig3.tight_layout()
-
-    # Fig4 is an independent window, not an additional subplot in Fig3.
-    fig4, ax4 = plt.subplots(num="Fig4: tau comparison")
-    ax4.plot(
-        point_records * 1e-12,
-        tau_diff - np.mean(tau_diff),
-        "o-",
-        color="tab:blue",
-        label=r"$\tau_{diff}$ (ps)",
-    )
-    ax4.plot(
-        point_records * 1e-12,
-        tau_ps_records - tau_ps_records[0],
-        "o-",
-        color="tab:orange",
-        label=r"$\tau$ (ps)",
-    )
-    ax4.set_xlabel("Record Points (s)")
-    ax4.set_ylabel("Time (ps)")
-    ax4.grid(True)
-    ax4.legend()
-    fig4.tight_layout()
-
-    # print(np.std(tau_diff))
-    # print(np.mean(tau_diff))
-
-    plt.show()
-    return {"figure1": fig1, "figure2": fig2, "figure3": fig3, "figure4": fig4}
+    return {"figure1": fig1, "figure2": fig2, "figure3": fig3}
