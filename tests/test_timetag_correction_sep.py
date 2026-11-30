@@ -4,7 +4,9 @@ import unittest
 
 import numpy as np
 
-from qcs_analyzer import timetag_correction, timetag_correction_sep
+from qcs_analyzer import (
+    timetag_correction, timetag_correction_sep, timetag_correction_sep_short,
+)
 
 
 class TimetagCorrectionSepTests(unittest.TestCase):
@@ -76,6 +78,55 @@ class TimetagCorrectionSepTests(unittest.TestCase):
     def test_mismatched_stream_lengths_raise(self):
         with self.assertRaisesRegex(ValueError, "match its channel array"):
             timetag_correction_sep(self.t1_ps, self.ch1[:-1], self.t2_ps, self.ch2)
+
+    def test_short_matches_three_tails_with_integer_origins(self):
+        streams = []
+        for count, channel, origin, period in (
+            (7, 3, 10**17, 10**12),
+            (10, 7, 2 * 10**17, 10**12 + 10),
+            (12, 12, 3 * 10**17, 10**12 - 10),
+        ):
+            refs = origin + np.arange(count, dtype=np.int64) * period
+            times = np.r_[origin - 10, refs, refs[-2] + 100, refs[-1] + 100]
+            channels = np.r_[channel - 1, np.full(count, channel), channel - 1, channel - 1]
+            streams.append((times[::-1], channels[::-1], refs))
+        a, b, c = streams
+        result = timetag_correction_sep_short(
+            a[0], a[1], b[0], b[1], t3_ps=c[0], ch3=c[1],
+            time_start_s=2, return_parameters=True,
+        )
+        for i, (times, channels, refs) in enumerate(streams):
+            first, last = refs[-5], refs[-1]
+            keep = (times >= first) & (times <= last)
+            np.testing.assert_array_equal(result[2 * i], times[keep] - first)
+            np.testing.assert_array_equal(result[2 * i + 1], channels[keep])
+            self.assertEqual(np.count_nonzero(result[2 * i + 1] == (3, 7, 12)[i]), 5)
+        self.assertEqual(result[-1]["paired_trigger_count"], 5)
+        self.assertEqual(result[-1]["node2_trigger_skip_count"], 7)
+        self.assertEqual(result[-1]["time_scale"], 1)
+
+    def test_short_rejects_incomplete_or_insufficient_node2(self):
+        with self.assertRaisesRegex(ValueError, "both t3_ps and ch3"):
+            timetag_correction_sep_short(
+                self.t1_ps, self.ch1, self.t2_ps, self.ch2, t3_ps=[0],
+                time_start_s=0,
+            )
+        with self.assertRaisesRegex(ValueError, "Node 2 has 1 reference pulses"):
+            timetag_correction_sep_short(
+                self.t1_ps, self.ch1, self.t2_ps, self.ch2, t3_ps=[0], ch3=[12],
+                time_start_s=0,
+            )
+
+    def test_short_two_stream_results_match_last_mode(self):
+        expected = timetag_correction_sep(
+            self.t1_ps, self.ch1, self.t2_ps, self.ch2, correction_mode="last",
+        )
+        result = timetag_correction_sep_short(
+            self.t1_ps, self.ch1, self.t2_ps, self.ch2, time_start_s=0,
+        )
+        self.assertEqual(len(result), 4)
+        for actual, target in zip(result, expected):
+            np.testing.assert_array_equal(actual, target)
 
 
 if __name__ == "__main__":

@@ -1042,6 +1042,8 @@ def timetag_to_h5_sep(
     ch_trig_hh=7,
     hydraharp_base_resolution_ps=1,
     align_triggers=True,
+    node2_filename=None,
+    ch_trig_node2=12,
 ):
     """Save Time Tagger X and HydraHarp events as separate HDF5 streams.
 
@@ -1054,6 +1056,11 @@ def timetag_to_h5_sep(
     to zero; set ``align_triggers=False`` to preserve each stream's original
     timestamps without finding or applying trigger offsets.
     Events remain in their source order; the two streams are never merged.
+    If a matching ``<name>.node2.internet.bin`` exists, also write it to
+    ``t3_ps``/``ch3`` using the same decoder and a channel offset of +10
+    (physical input 1 becomes 11). Its first trigger, channel 12 by default,
+    is rebased when align_triggers is true. node2_filename can override the
+    automatically discovered path. The HH base resolution applies to both nodes.
     Use ``load_timetag_sep`` and ``truncate_timetag_sep`` for this layout;
     ``load_timetag`` and ``truncate_timetag`` expect ``t_ps``/``ch`` datasets.
     """
@@ -1083,11 +1090,23 @@ def timetag_to_h5_sep(
             f"Matching HydraHarp .internet.bin file was not found: {hydraharp_path}"
         )
 
+    node2_path = time_tagger_path.with_name(
+        f"{time_tagger_path.stem}.node2.internet.bin"
+    )
+    if node2_filename is not None:
+        node2_path = Path(node2_filename)
+        if not node2_path.is_file():
+            raise FileNotFoundError(f"Node 2 input file was not found: {node2_path}")
+    elif not node2_path.is_file():
+        node2_path = None
+
     if output_filename is None:
         output_filename = time_tagger_path.with_name(f"{time_tagger_path.stem}_sep.h5")
     output_path = Path(output_filename)
     if output_path.resolve() == hydraharp_path.resolve():
         raise ValueError("Output filename must differ from the HydraHarp input file.")
+    if node2_path is not None and output_path.resolve() == node2_path.resolve():
+        raise ValueError("Output filename must differ from the node 2 input file.")
     if output_path.exists():
         raise FileExistsError(f"Refusing to overwrite existing file: {output_path}")
 
@@ -1121,6 +1140,25 @@ def timetag_to_h5_sep(
         time_tagger_time_offset_ps = 0
         hydraharp_time_offset_ps = 0
         print("Trigger alignment disabled; preserving original timestamps.")
+
+    node2_initial_trigger_t_ps = None
+    node2_time_offset_ps = 0
+    if node2_path is not None and align_triggers:
+        node2_initial_trigger_t_ps = _initial_t_ps_for_channel(
+            _iter_hydraharp_qsfp_chunks(
+                node2_path,
+                chunk_size=chunk_size,
+                channel_offset=10,
+                base_resolution_ps=hydraharp_base_resolution_ps,
+            ),
+            ch_trig_node2,
+            "Node 2",
+        )
+        node2_time_offset_ps = -node2_initial_trigger_t_ps
+        print(
+            f"Node 2 trigger alignment: ch {ch_trig_node2} "
+            f"at {node2_initial_trigger_t_ps} ps"
+        )
 
     def write_stream(h5, time_name, channel_name, chunks):
         dataset_chunk_size = min(int(chunk_size), 1_000_000)
@@ -1214,13 +1252,41 @@ def timetag_to_h5_sep(
         h5.attrs["hydraharp_negative_timestamp_events_removed"] = removed2
         h5.attrs["time_tagger_x_record_count"] = count1
         h5.attrs["hydraharp_record_count"] = count2
+        if node2_path is not None:
+            count3, removed3 = write_stream(
+                h5,
+                "t3_ps",
+                "ch3",
+                _offset_timetag_chunks(
+                    _iter_hydraharp_qsfp_chunks(
+                        node2_path,
+                        chunk_size=chunk_size,
+                        channel_offset=10,
+                        base_resolution_ps=hydraharp_base_resolution_ps,
+                    ),
+                    time_offset_ps=node2_time_offset_ps,
+                ),
+            )
+            h5.attrs["node2_source_filename"] = str(node2_path)
+            h5.attrs["node2_channel_offset"] = 10
+            h5.attrs["node2_base_resolution_ps"] = int(hydraharp_base_resolution_ps)
+            h5.attrs["node2_trigger_channel"] = int(ch_trig_node2)
+            h5.attrs["node2_time_offset_ps"] = node2_time_offset_ps
+            if align_triggers:
+                h5.attrs["node2_initial_trigger_t_ps"] = node2_initial_trigger_t_ps
+            h5.attrs["node2_record_count"] = count3
+            h5.attrs["node2_negative_timestamp_events_removed"] = removed3
 
     if count1 == 0 or count2 == 0:
         raise ValueError("At least one tagger stream has no nonnegative timetag records.")
+    if node2_path is not None and count3 == 0:
+        raise ValueError("Node 2 stream has no nonnegative timetag records.")
     print(f"Saved separate-stream H5 file: {output_path}")
     print(f"Time Tagger X records: {count1:,}; HydraHarp records: {count2:,}")
     if removed1 or removed2:
         print(f"Removed negative timestamps: Time Tagger X {removed1:,}; HydraHarp {removed2:,}.")
+    if node2_path is not None:
+        print(f"Node 2 records: {count3:,}; removed negative timestamps: {removed3:,}.")
     return str(output_path)
 
 
@@ -2253,8 +2319,12 @@ def timetag_correction_sep_short(
     qutag_channel_max=4,
     time_start_s=240.0,
     return_parameters=False,
+    *,
+    t3_ps=None,
+    ch3=None,
+    ch_node2=12,
 ):
-    """Align the tail of two recordings by their last reference pulse.
+    """Align recording tails by their last reference pulse.
 
     time_start_s is elapsed time from the earliest incoming t1_ps timestamp.
     Keep TTX triggers at or after that cutoff and pair them with the same
@@ -2265,11 +2335,21 @@ def timetag_correction_sep_short(
     Returns the same arrays and optional correction dictionary as
     timetag_correction_sep. HH must contain enough triggers for the TTX tail.
     This assumes matching final pulses and no missing or extra shared triggers.
+    Supply both t3_ps and ch3 to include node 2, whose reference channel is
+    ch_node2 (default 12). Its final trigger_count pulses match the TTX tail.
+    Three-stream results contain (t1_ps, ch1, t2_ps, ch2, t3_ps, ch3),
+    followed by the correction dictionary when return_parameters is true.
     """
     t1_ps, ch1 = np.asarray(t1_ps).ravel(), np.asarray(ch1).ravel()
     t2_ps, ch2 = np.asarray(t2_ps).ravel(), np.asarray(ch2).ravel()
     if len(t1_ps) != len(ch1) or len(t2_ps) != len(ch2):
         raise ValueError("Each timestamp array must match its channel array in length.")
+    if (t3_ps is None) != (ch3 is None):
+        raise ValueError("Supply both t3_ps and ch3 for node 2.")
+    if t3_ps is not None:
+        t3_ps, ch3 = np.asarray(t3_ps).ravel(), np.asarray(ch3).ravel()
+        if len(t3_ps) != len(ch3):
+            raise ValueError("t3_ps and ch3 must contain the same number of records.")
     time_start_s = float(time_start_s)
     if not np.isfinite(time_start_s) or time_start_s < 0:
         raise ValueError("time_start_s must be finite and nonnegative.")
@@ -2309,6 +2389,17 @@ def timetag_correction_sep_short(
         )
     first2, last2 = ref2[-trigger_count].item(), ref2[-1].item()
     del ref2
+
+    if t3_ps is not None:
+        ref3 = reference_pulses(t3_ps, ch3, int(ch_node2))
+        node2_trigger_count = len(ref3)
+        if node2_trigger_count < trigger_count:
+            raise ValueError(
+                f"Node 2 has {node2_trigger_count} reference pulses, but the selected "
+                f"Time Tagger X tail requires {trigger_count}."
+            )
+        first3, last3 = ref3[-trigger_count].item(), ref3[-1].item()
+        del ref3
 
     def crop_and_shift(times, channels, first, last, is_ttx=False):
         # Count before allocating so each returned array is allocated once.
@@ -2352,12 +2443,18 @@ def timetag_correction_sep_short(
         len(t1_ps) - before_cutoff + len(t2_ps)
         - len(corrected_t1) - len(corrected_t2)
     )
+    result = (corrected_t1, corrected_ch1, corrected_t2, corrected_ch2)
+    shared_duration_ps = float(min(last1 - first1, last2 - first2))
+    if t3_ps is not None:
+        corrected_t3, corrected_ch3, _ = crop_and_shift(t3_ps, ch3, first3, last3)
+        removed += len(t3_ps) - len(corrected_t3)
+        shared_duration_ps = min(shared_duration_ps, float(last3 - first3))
+        result += (corrected_t3, corrected_ch3)
     print(
         f"Timebase correction: {trigger_count:,} trigger pairs used, mode=last, "
         "applied Time Tagger X scale=1; "
         f"removed {removed:,} events outside the selected interval."
     )
-    result = (corrected_t1, corrected_ch1, corrected_t2, corrected_ch2)
     if return_parameters:
         correction = {
             "correction_mode": "last",
@@ -2369,12 +2466,18 @@ def timetag_correction_sep_short(
             "qutag_trigger_skip_count": 0,
             "hydraharp_trigger_skip_count": hh_trigger_count - trigger_count,
             "corrected_qutag_channel_max": int(qutag_channel_max),
-            "shared_duration_ps": float(min(last1 - first1, last2 - first2)),
+            "shared_duration_ps": shared_duration_ps,
             "events_removed_outside_shared_interval": removed,
             "timestamps_clipped_to_shared_interval": False,
             "time_start_s": time_start_s,
             "time_start_t1_ps": cutoff_ps,
         }
+        if t3_ps is not None:
+            correction.update({
+                "node2_reference_t_ps": first3,
+                "node2_trigger_channel": int(ch_node2),
+                "node2_trigger_skip_count": node2_trigger_count - trigger_count,
+            })
         return (*result, correction)
     return result
 
@@ -2397,12 +2500,14 @@ def load_timetag(filename=None, return_filename=False):
     return t_ps, ch
 
 
-def load_timetag_sep(filename=None):
+def load_timetag_sep(filename=None, include_node2=False):
     """Load separate Time Tagger X and HydraHarp streams from an HDF5 file.
 
     Return ``(t1_ps, ch1, t2_ps, ch2, filename)``. The arrays are loaded in
     full; ``t1_ps``/``ch1`` are the first tagger and ``t2_ps``/``ch2`` the
     second tagger, as written by :func:`timetag_to_h5_sep`.
+    With include_node2=True, also load t3_ps/ch3 and return
+    (t1_ps, ch1, t2_ps, ch2, t3_ps, ch3, filename).
     """
     if filename is None:
         filename = _open_file_dialog(
@@ -2413,6 +2518,8 @@ def load_timetag_sep(filename=None):
 
     with h5py.File(filename, "r") as h5:
         required = ("t1_ps", "ch1", "t2_ps", "ch2")
+        if include_node2:
+            required += ("t3_ps", "ch3")
         missing = [name for name in required if name not in h5]
         if missing:
             raise ValueError(
@@ -2424,12 +2531,19 @@ def load_timetag_sep(filename=None):
             raise ValueError("t1_ps and ch1 must contain the same number of records.")
         if len(h5["t2_ps"]) != len(h5["ch2"]):
             raise ValueError("t2_ps and ch2 must contain the same number of records.")
+        if include_node2 and len(h5["t3_ps"]) != len(h5["ch3"]):
+            raise ValueError("t3_ps and ch3 must contain the same number of records.")
 
         t1_ps = np.array(h5["t1_ps"])
         ch1 = np.array(h5["ch1"])
         t2_ps = np.array(h5["t2_ps"])
         ch2 = np.array(h5["ch2"])
+        if include_node2:
+            t3_ps = np.array(h5["t3_ps"])
+            ch3 = np.array(h5["ch3"])
 
+    if include_node2:
+        return t1_ps, ch1, t2_ps, ch2, t3_ps, ch3, filename
     return t1_ps, ch1, t2_ps, ch2, filename
 
 
