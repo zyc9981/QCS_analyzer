@@ -1,0 +1,16 @@
+{
+  "correction_mode": "last",
+  "time_scale": 1.0,
+  "local_time_scales": [],
+  "qutag_reference_t_ps": 87689596100622274,
+  "hydraharp_reference_t_ps": 924397162014,
+  "paired_trigger_count": 29802043,
+  "qutag_trigger_skip_count": 0,
+  "hydraharp_trigger_skip_count": 92439,
+  "corrected_qutag_channel_max": 4,
+  "shared_duration_ps": 298020414806690.0,
+  "events_removed_outside_shared_interval": 2759487,
+  "timestamps_clipped_to_shared_interval": false,
+  "time_start_s": 1.0,
+  "time_start_t1_ps": 87689596095919635
+}

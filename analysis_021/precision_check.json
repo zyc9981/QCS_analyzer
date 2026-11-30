@@ -1,0 +1,8 @@
+{
+  "float64_spacing_at_original_ttx_epoch_ps": 16.0,
+  "single_event_error_min_ps": -6.0,
+  "single_event_error_max_ps": 10.0,
+  "std_of_2s_mean_error_ps": 0.1289382454790968,
+  "ptp_of_2s_mean_error_ps": 1.217,
+  "note": "Every 100th electrical pulse sampled. Current analysis subtracts integer origins first."
+}

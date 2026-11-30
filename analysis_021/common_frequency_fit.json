@@ -1,0 +1,35 @@
+{
+  "period_s": 146.77048490585906,
+  "fits": {
+    "tau_ref": {
+      "semiamplitude_ps": 36.7791194050568,
+      "phase_deg": -113.74937835344808,
+      "relative_phase_deg": 0.0
+    },
+    "tau": {
+      "semiamplitude_ps": 37.14367968427093,
+      "phase_deg": -115.55952154471854,
+      "relative_phase_deg": -1.8101431912704697
+    },
+    "tau_rt": {
+      "semiamplitude_ps": 0.252921637592068,
+      "phase_deg": -156.05597201825904,
+      "relative_phase_deg": -42.306593664810975
+    },
+    "epsilon": {
+      "semiamplitude_ps": 37.04760405780137,
+      "phase_deg": -115.43251334405801,
+      "relative_phase_deg": -1.683134990609915
+    },
+    "tau_minus_ref": {
+      "semiamplitude_ps": 1.2232446785065627,
+      "phase_deg": 172.68247344805283,
+      "relative_phase_deg": -73.5681481984991
+    },
+    "epsilon_minus_ref": {
+      "semiamplitude_ps": 1.0155627723660552,
+      "phase_deg": 165.25672518994784,
+      "relative_phase_deg": -80.99389645660409
+    }
+  }
+}

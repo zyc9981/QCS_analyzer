@@ -1,0 +1,88 @@
+{
+  "source": "/home/zyc/QCS/20261125_QCS_2Node_LinkVerification/021_100MHz_Qfree_sep.h5",
+  "attrs": {
+    "alignment_reference": "none_original_timestamps",
+    "channel_dtype": "uint8",
+    "hydraharp_base_resolution_ps": 1,
+    "hydraharp_channel_offset": 5,
+    "hydraharp_negative_timestamp_events_removed": 0,
+    "hydraharp_record_count": 145581068,
+    "hydraharp_source_filename": "/home/zyc/QCS/20261125_QCS_2Node_LinkVerification/021_100MHz_Qfree.internet.bin",
+    "hydraharp_time_offset_ps": 0,
+    "hydraharp_trigger_channel": 7,
+    "source_format": "timetagger_x_ttbin_plus_hydraharp_qsfp_t2_separate",
+    "time_tagger_x_edge_channels_normalized": "abs(channel) for inputs 1 through 4",
+    "time_tagger_x_negative_timestamp_events_removed": 0,
+    "time_tagger_x_record_count": 659597632,
+    "time_tagger_x_source_filename": "/home/zyc/QCS/20261125_QCS_2Node_LinkVerification/021_100MHz_Qfree.ttbin",
+    "time_tagger_x_time_offset_ps": 0,
+    "time_tagger_x_trigger_channel": 3,
+    "timestamp_unit": "ps"
+  },
+  "arrays": {
+    "ch1": {
+      "shape": [
+        659597632
+      ],
+      "dtype": "uint8"
+    },
+    "ch2": {
+      "shape": [
+        145581068
+      ],
+      "dtype": "uint8"
+    },
+    "t1_ps": {
+      "shape": [
+        659597632
+      ],
+      "dtype": "int64"
+    },
+    "t2_ps": {
+      "shape": [
+        145581068
+      ],
+      "dtype": "int64"
+    }
+  },
+  "streams": [
+    {
+      "reference_count": 29902043,
+      "first_ps": 87688596100639771,
+      "last_ps": 87987616515428964,
+      "interval_min_ps": 9999692,
+      "interval_max_ps": 10000320,
+      "interval_median_ps": 10000000.0,
+      "duplicates": 0,
+      "nonmonotonic_ref": 0,
+      "nonmonotonic_full_stream": 0,
+      "irregular_intervals": 0,
+      "first_irregular": [],
+      "channel_counts": {
+        "1": 557485224,
+        "2": 72210365,
+        "3": 29902043
+      }
+    },
+    {
+      "reference_count": 29894482,
+      "first_ps": 7178144,
+      "last_ps": 298944811970276,
+      "interval_min_ps": 9999464,
+      "interval_max_ps": 10000466,
+      "interval_median_ps": 10000000.0,
+      "duplicates": 0,
+      "nonmonotonic_ref": 0,
+      "nonmonotonic_full_stream": 0,
+      "irregular_intervals": 0,
+      "first_irregular": [],
+      "channel_counts": {
+        "6": 115686586,
+        "7": 29894482
+      }
+    }
+  ],
+  "aligned_reference_count": 29802043,
+  "origin1_ps": 87689596100622274,
+  "origin2_ps": 924397162014
+}

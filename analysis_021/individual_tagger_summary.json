@@ -1,0 +1,14 @@
+{
+  "TTX": {
+    "period_ps": 9999999.825741375,
+    "individual_residual_std_ps": 31.234390992840183,
+    "50ms_mean_std_ps": 4.290648255783212,
+    "50ms_mean_ptp_ps": 28.085
+  },
+  "HH": {
+    "period_ps": 9999999.825790618,
+    "individual_residual_std_ps": 59.83695213972369,
+    "50ms_mean_std_ps": 40.92706058585716,
+    "50ms_mean_ptp_ps": 208.9093125
+  }
+}

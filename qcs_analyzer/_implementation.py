@@ -2565,12 +2565,12 @@ def truncate_timetag_sep(
     chunk_size=1_000_000,
     compression="gzip",
 ):
-    """Save both separate HDF5 streams through ``t_truncate`` seconds.
+    """Save the initial ``t_truncate`` seconds of each separate HDF5 stream.
 
     Input must contain chronological ``t1_ps``/``ch1`` and ``t2_ps``/``ch2``
     datasets, as written by :func:`timetag_to_h5_sep`. Each stream is copied
-    in chunks, keeping timestamps <= ``t_truncate * 1e12`` without rebasing
-    them. The cutoff is measured from timestamp zero, not the first event.
+    in chunks, keeping timestamps through its first event plus
+    ``t_truncate * 1e12``, inclusive. Saved timestamps retain their values.
     The output preserves the separate layout, dtypes, and attributes and is
     saved beside the source as ``<source>_truncated_<t_truncate>s.h5``.
     """
@@ -2590,7 +2590,7 @@ def truncate_timetag_sep(
         )
     filename = _require_selected_filename(filename, "separate-stream timetag H5 file")
     source_path = Path(filename)
-    cutoff_ps = t_truncate * 1e12
+    duration_ps = t_truncate * 1e12
     cutoff_label = format(t_truncate, ".12g")
     output_filename = source_path.with_name(
         f"{source_path.stem}_truncated_{cutoff_label}s.h5"
@@ -2620,10 +2620,16 @@ def truncate_timetag_sep(
             output_h5.attrs.update(source_h5.attrs)
             output_h5.attrs["source_filename"] = str(source_path)
             output_h5.attrs["t_truncate_s"] = t_truncate
-            output_h5.attrs["t_truncate_ps"] = cutoff_ps
+            output_h5.attrs["t_truncate_ps"] = duration_ps
+            output_h5.attrs["t_truncate_reference"] = "first_event_per_stream"
             for time_name, channel_name in (("t1_ps", "ch1"), ("t2_ps", "ch2")):
                 source_time = source_h5[time_name]
                 source_channel = source_h5[channel_name]
+                first_ps = source_time[0].item() if len(source_time) else 0
+                if source_time.dtype.kind in "iu":
+                    cutoff_ps = first_ps + int(np.floor(duration_ps))
+                else:
+                    cutoff_ps = first_ps + duration_ps
                 for name in (time_name, channel_name):
                     dataset = output_h5.create_dataset(
                         name,
@@ -2652,7 +2658,7 @@ def truncate_timetag_sep(
 
     print(f"Saved truncated separate-stream H5 file: {output_filename}")
     print(
-        f"Kept tags through {t_truncate:g} s ({cutoff_ps:g} ps): "
+        f"Kept the initial {t_truncate:g} s from each stream's first event: "
         f"stream 1: {kept_counts[0]:,}, stream 2: {kept_counts[1]:,}."
     )
     return str(output_filename)

@@ -1,0 +1,118 @@
+{
+  "tau": {
+    "n": 148,
+    "slope_ps_per_s": 4.917562230213885,
+    "raw_std_ps": 422.1984192430482,
+    "detrended_std_ps": 41.17850519921317,
+    "raw_ptp_ps": 1533.3468271248894,
+    "detrended_ptp_ps": 191.86540310567943,
+    "correlation_with_reference": 0.9995145827765368,
+    "gain_vs_reference": 1.0056241937421586,
+    "max_abs_correlation_lag_s": 0,
+    "broad_sinusoid": {
+      "frequency_hz": 0.006843666879566456,
+      "period_s": 146.1204961605831,
+      "sinusoid_semiamplitude_ps": 37.145400151003365,
+      "line_plus_sine_residual_std_ps": 33.04027888433064,
+      "top_periods_s": [
+        123.18796992481202,
+        45.637883008356546
+      ],
+      "top_powers": [
+        257722.06053750112,
+        12047.54511602473
+      ]
+    }
+  },
+  "tau_ref": {
+    "n": 148,
+    "slope_ps_per_s": 4.912914681516557,
+    "raw_std_ps": 421.77885035424947,
+    "detrended_std_ps": 40.92832759959038,
+    "raw_ptp_ps": 1532.587987301298,
+    "detrended_ptp_ps": 191.14783824916194
+  },
+  "tau_rt": {
+    "n": 148,
+    "slope_ps_per_s": -0.0009412745996342868,
+    "raw_std_ps": 0.9321017682748676,
+    "detrended_std_ps": 0.9286253474681319,
+    "raw_ptp_ps": 5.574958435860026,
+    "detrended_ptp_ps": 5.477065877497807,
+    "correlation_with_reference": -0.03280106228722583,
+    "gain_vs_reference": -0.0007442253238831032,
+    "max_abs_correlation_lag_s": 18,
+    "broad_sinusoid": {
+      "frequency_hz": 0.00489023453945267,
+      "period_s": 204.4891695750697,
+      "sinusoid_semiamplitude_ps": 0.4247808123970385,
+      "line_plus_sine_residual_std_ps": 0.8814753519966623,
+      "top_periods_s": [
+        192.75294117647059,
+        38.87069988137604,
+        57.28671328671329
+      ],
+      "top_powers": [
+        26.412123624453734,
+        3.8967481816458767,
+        3.490475933096528
+      ]
+    }
+  },
+  "epsilon": {
+    "n": 148,
+    "slope_ps_per_s": 4.9180328675137055,
+    "raw_std_ps": 422.2402291102504,
+    "detrended_std_ps": 41.19683051388653,
+    "raw_ptp_ps": 1533.5511604485873,
+    "detrended_ptp_ps": 192.5278122170157,
+    "correlation_with_reference": 0.9994396626848809,
+    "gain_vs_reference": 1.0059963064041009,
+    "max_abs_correlation_lag_s": 0,
+    "broad_sinusoid": {
+      "frequency_hz": 0.006849945934069925,
+      "period_s": 145.98655370785468,
+      "sinusoid_semiamplitude_ps": 37.050509422518026,
+      "line_plus_sine_residual_std_ps": 33.11218846440971,
+      "top_periods_s": [
+        123.18796992481202,
+        45.574408901251736
+      ],
+      "top_powers": [
+        257506.98684405882,
+        12095.193003587545
+      ]
+    }
+  },
+  "tau_minus_ref": {
+    "n": 148,
+    "slope_ps_per_s": 0.004647548697320701,
+    "raw_std_ps": 1.3625347650351065,
+    "detrended_std_ps": 1.3033808005669183,
+    "raw_ptp_ps": 6.950565484950857,
+    "detrended_ptp_ps": 6.205542544965283
+  },
+  "epsilon_minus_ref": {
+    "n": 148,
+    "slope_ps_per_s": 0.0051181859971487055,
+    "raw_std_ps": 1.4672895149360423,
+    "detrended_std_ps": 1.4006008643191274,
+    "raw_ptp_ps": 7.341386811014672,
+    "detrended_ptp_ps": 7.617768854860515
+  },
+  "reference_reconstruction_max_abs_difference_ps": 9.094947017729282e-13,
+  "reference_broad_sinusoid": {
+    "frequency_hz": 0.006813358970922635,
+    "period_s": 146.77048490585906,
+    "sinusoid_semiamplitude_ps": 36.7791194050568,
+    "line_plus_sine_residual_std_ps": 32.95000333727944,
+    "top_periods_s": [
+      123.65283018867925,
+      45.701534170153415
+    ],
+    "top_powers": [
+      257360.00511092017,
+      12506.20101665147
+    ]
+  }
+}

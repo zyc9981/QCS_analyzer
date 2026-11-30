@@ -2018,6 +2018,7 @@ def qcs_kernal_sep_readonly(
         color="tab:blue",
         label=r"$\tau_{diff}$",
     )
+    
     ax4.plot(
         point_records * 1e-12,
         tau_ps_records - tau_ps_records[0],
@@ -2027,7 +2028,8 @@ def qcs_kernal_sep_readonly(
     )
     ax4.plot(
         point_records * 1e-12,
-        epsilon_ps_records - tau_ref_ps_records,
+        # epsilon_ps_records - tau_ref_ps_records,
+        tau_ref_ps_records - tau_ref_ps_records[0],
         "o-",
         color="tab:red",
         label=r"$\epsilon_{diff}$",
@@ -2042,6 +2044,40 @@ def qcs_kernal_sep_readonly(
     print("epsilon: ", np.std(epsilon_ps_records))
     print("tau_ref", np.std(tau_ref_ps_records))
     print("diff", np.std(epsilon_ps_records - tau_ref_ps_records))
+
+    # Fit using elapsed seconds for numerical stability.
+    t_s = (point_records - point_records[0]) * 1e-12
+    valid = np.isfinite(t_s) & np.isfinite(tau_ps_records)
+    linear_fit = np.polyfit(t_s[valid], tau_ps_records[valid], 1)
+    fluctuations1_ps = tau_ps_records[valid] - np.polyval(linear_fit, t_s[valid])
+    std_ps = np.std(fluctuations1_ps)
+    print(f"Detrended standard deviation: {std_ps:.3f} ps")
+    t_s = (point_records - point_records[0]) * 1e-12
+    valid = np.isfinite(t_s) & np.isfinite(tau_ref_ps_records)
+    linear_fit = np.polyfit(t_s[valid], tau_ref_ps_records[valid], 1)
+    fluctuations2_ps = tau_ref_ps_records[valid] - np.polyval(linear_fit, t_s[valid])
+    std_ps = np.std(fluctuations2_ps)
+    print(f"Detrended standard deviation: {std_ps:.3f} ps")
+
+    fig4, ax5 = plt.subplots()
+    ax5.plot(
+        point_records * 1e-12,
+        fluctuations1_ps,
+        "o-",
+        color="tab:orange",
+        label=r"$\tau$",
+    )
+    ax5.plot(
+        point_records * 1e-12,
+        fluctuations2_ps,
+        "o-",
+        color="tab:red",
+        label=r"$\epsilon_{diff}$",
+    )
+    ax5.set_xlabel("Record Points (s)")
+    ax5.set_ylabel("Time (ps)")
+    ax5.grid(True)
+    ax5.legend()
 
     plt.show()
 

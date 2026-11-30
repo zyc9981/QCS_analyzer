@@ -37,6 +37,7 @@ from qcs_analyzer.freq_test import (
 __all__ = _QCS_ANALYZER_PUBLIC_API
 
 # MODE = "Process"
+# MODE = "Truncate"
 # MODE = "Trace"
 MODE = "Trace_readonly"
 # MODE = "G2"
@@ -49,7 +50,9 @@ if __name__ == "__main__":
         timetag_to_h5_sep(align_triggers=False)
         # timetag_to_h5_TTXonly()
         # timetag_to_h5_divider(divider=10)
-        # truncate_timetag_sep(5)
+        sys.exit()
+    elif MODE == "Truncate":
+        truncate_timetag_sep(2)
         sys.exit()
     else:
         t1_ps, ch1, t2_ps, ch2, filename = load_timetag_sep()
@@ -145,6 +148,10 @@ if __name__ == "__main__":
                 ch2,
         
                 Ta_s_init=Ta_s,
+                # tau_ps_init=858_000,
+                # tau_rt_ps_init=1700_000,
+                # tau_ps_init=24608_000,
+                # tau_rt_ps_init=49216_000,
                 # tau_ps_init=29491209,
                 # tau_rt_ps_init=58968630,
         
@@ -171,18 +178,18 @@ if __name__ == "__main__":
 
         elif MODE == "G2":
             results = g2_process_sep(
-                # t1_ps[ch1==1],
-                t1_ps[ch1==3],
+                t1_ps[ch1==1],
+                # t1_ps[ch1==3],
                 # t2_ps[ch2==6],
-                t2_ps[ch2==7],
-                # t1_ps[ch1==2],
+                # t2_ps[ch2==7],
+                t1_ps[ch1==2],
                 # t_center=67.754,
                 # t_center=107.32,
                 # t_center=29489.62,
-                # t_center=58968.63,
-                t_center = 0.0,
-                t_stop=10,
-                t_span=500,
+                t_center=50000.63,
+                # t_center = 1600.0,
+                t_stop=2,
+                t_span=2000,
                 # t_span=50,
                 time_bin=0.02,
                 # time_bin=2,
@@ -331,16 +338,6 @@ if __name__ == "__main__":
     # # save_dict_npz(adev_result)
     # sys.exit()
     # endregion
-    
-    t1_ps, ch1, t2_ps, ch2, details = timetag_correction_sep(
-        t1_ps, ch1, t2_ps, ch2,
-        ch_qutag=3,
-        ch_hh=7,
-        return_parameters=True,
-        correction_mode="first",
-        # correction_mode="global",
-        # correction_mode="per_trigger",
-    )
 
     # qcs_results = load_dict_npz()
     # fig1, axes = plt.subplots(3, 1, sharex=True, squeeze=False)

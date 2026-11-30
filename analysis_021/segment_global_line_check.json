@@ -1,0 +1,23 @@
+[
+  {
+    "range_s": [
+      0,
+      100
+    ],
+    "short_band_psd_peak_period_s": 26.859016393442623
+  },
+  {
+    "range_s": [
+      100,
+      200
+    ],
+    "short_band_psd_peak_period_s": 19.275294117647057
+  },
+  {
+    "range_s": [
+      200,
+      300
+    ],
+    "short_band_psd_peak_period_s": 28.248275862068965
+  }
+]
