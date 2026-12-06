@@ -22,7 +22,7 @@ from qcs_analyzer import __all__ as _QCS_ANALYZER_PUBLIC_API
 from qcs_analyzer.analysis import g2_process_sep, timetag_correction_sep
 from qcs_analyzer.io import load_timetag, load_timetag_sep, timetag_to_h5_TTXonly
 from qcs_analyzer.results import save_time_dependent_results, save_dict_npz, load_dict_npz
-from qcs_analyzer.qcs_kernal import qcs_kernal_sep, qcs_plot, qcs_kernal_sep_readonly
+from qcs_analyzer.qcs_kernal import qcs_kernal_sep, qcs_print, qcs_kernal_sep_readonly
 from qcs_analyzer.allan_deviation import (
     allan_deviation_estimator_sep,
     allan_deviation_estimator_single_channel,
@@ -39,7 +39,8 @@ __all__ = _QCS_ANALYZER_PUBLIC_API
 # MODE = "Process"
 # MODE = "Truncate"
 # MODE = "Trace"
-MODE = "Trace_readonly"
+# MODE = "Trace_readonly"
+MODE = "Trace_print"
 # MODE = "G2"
 # MODE = "Freq_Test"
 
@@ -54,6 +55,9 @@ if __name__ == "__main__":
     elif MODE == "Truncate":
         truncate_timetag_sep(2)
         sys.exit()
+    elif MODE == "Trace_print":
+        results = load_dict_npz()
+        qcs_print(results)
     else:
         t1_ps, ch1, t2_ps, ch2, filename = load_timetag_sep()
         print(r"Data import complete.")
@@ -83,11 +87,11 @@ if __name__ == "__main__":
         )
         # tref1 = t1_ps[ch1 == 3]
         # tref2 = t2_ps[ch2 == 7]
-        # print(np.size(tref1))
+        # print (np.size(tref1))
         # print(np.size(tref2))
 
         if MODE == "Trace":
-            Ta_s = 2.0
+            Ta_s = 0.1
             qcs_result = qcs_kernal_sep_readonly(
                 t1_ps,
                 ch1,
@@ -95,9 +99,9 @@ if __name__ == "__main__":
                 ch2,
         
                 Ta_s_init=Ta_s,
-                tau_ps_init=29491209,
+                # tau_ps_init=29491209,
                 # tau_ps_init=28991684,
-                tau_rt_ps_init=58968630,
+                # tau_rt_ps_init=58968630,
         
                 fit_curve="g2calib_2",
                 time_bin_ps_init=20,
@@ -113,33 +117,16 @@ if __name__ == "__main__":
                 # Ta_rt_s_max=30,
                 Ta_rt_s_max=Ta_s,
         
-                Freq = 50e6,
+                Freq = 100e6,
         
-                T_calib = 67758.085,
-                T_calib_rt = 107332.02,
+                # T_calib = 67758.085,
+                # T_calib_rt = 107332.02,
             )
             save_dict_npz(qcs_result)
             sys.exit()
 
         elif MODE == "Trace_readonly":
-
-            # result = global_freq_alignment_g2(
-            #     t1_ps[ch1 == 1],
-            #     t2_ps[ch2 == 6],
-            #     init_time_offset_range_ms=200,
-            #     init_bin_number=1_000_000,
-            #     sweep_center_ps_per_s=0,
-            #     sweep_range_ps_per_s=100,
-            #     coarse_steps=20,
-            #     time_offset_range_ns=1000,
-            #     show_plot=True,
-            # )
-            # print(f"Clock skew correction: {result['skew_s_per_s']:.3e} s/s")
-            # print(f"Relative offset: {result['offset_ps']:.1f} ps")
-            # t2_ps = t2_ps+ result['offset_ps']
-            # sys.exit()
-
-                
+           
             Ta_s = 2.0
             qcs_result = qcs_kernal_sep_readonly(
                 t1_ps,
@@ -152,8 +139,10 @@ if __name__ == "__main__":
                 # tau_rt_ps_init=1700_000,
                 # tau_ps_init=24608_000,
                 # tau_rt_ps_init=49216_000,
-                # tau_ps_init=29491209,
-                # tau_rt_ps_init=58968630,
+                # tau_ps_init=49347_000,
+                # tau_rt_ps_init=98400_000,
+                tau_ps_init=78710_000,
+                tau_rt_ps_init=157420_000,
         
                 fit_curve="g2calib_2",
                 time_bin_ps_init=10,
@@ -168,7 +157,7 @@ if __name__ == "__main__":
                 # Ta_rt_s_max=30,
                 Ta_rt_s_max=Ta_s,
         
-                Freq = 50e6,
+                Freq = 100e6,
         
                 # T_calib = 67758.085,
                 # T_calib_rt = 107332.02,
@@ -186,7 +175,7 @@ if __name__ == "__main__":
                 # t_center=67.754,
                 # t_center=107.32,
                 # t_center=29489.62,
-                t_center=50000.63,
+                t_center=98712.63,
                 # t_center = 1600.0,
                 t_stop=2,
                 t_span=2000,

@@ -1867,7 +1867,7 @@ def qcs_kernal_sep_readonly(
                 
                 Ta_rt_s = np.round((fwhm_calib_ps / 10 / np.abs(udrift_rt) * 1e-12) / Ta_s_init) * Ta_s_init
                 Ta_rt_s = np.min([Ta_rt_s, Ta_rt_s_max])
-                state["Ta_rt_s"] = Ta_rt_s
+                # state["Ta_rt_s"] = Ta_rt_s
             else:
                 state["Ta_rt_s"] = Ta_rt_s
 
@@ -2041,7 +2041,7 @@ def qcs_kernal_sep_readonly(
 
     print("tau_diff", np.std(tau_diff))
     print("tau_rt", np.std(tau_rt_ps_records))
-    print("epsilon: ", np.std(epsilon_ps_records))
+    print("epsilon_diff: ", np.std(epsilon_ps_records - tau_ref_ps_records))
     print("tau_ref", np.std(tau_ref_ps_records))
     print("diff", np.std(epsilon_ps_records - tau_ref_ps_records))
 
@@ -2101,7 +2101,6 @@ def qcs_kernal_sep_readonly(
         "figure4": fig4,
         # "axes": axes,
     }
-
 
 
 def qcs_plot(results):
@@ -2240,3 +2239,74 @@ def qcs_plot(results):
 
     plt.show()
     return {"figure1": fig1, "figure2": fig2, "figure3": fig3, "figure4": fig4}
+
+
+def qcs_print(results):
+    point_records = results["center"]
+    tau_ps_records = results["tau"]
+    tau_rt_ps_records = results["tau_rt"]
+    tau_ref_ps_records = results["tau_ref"]
+    epsilon_ps_records = results["epsilon"]
+    tau_diff = results["tau_diff"]
+
+    print("tau_diff", np.std(tau_diff))
+    print("tau_rt", np.std(tau_rt_ps_records))
+    print("epsilon_diff: ", np.std(epsilon_ps_records - tau_ref_ps_records))
+    print("tau_ref", np.std(tau_ref_ps_records))
+    print("diff", np.std(epsilon_ps_records - tau_ref_ps_records))
+
+    # Fit using elapsed seconds for numerical stability.
+    # idx_start = np.searchsorted(point_records, 120e12, side="left")
+    # idx_end = np.searchsorted(point_records, 480e12, side="left")
+    # idx_slice = np.where((point_records >= 120e12) & (point_records <= 480e12))[0]
+    idx_slice = np.where(point_records >= 120e12)[0]
+    point_records = point_records[idx_slice]
+    tau_ps_records = tau_ps_records[idx_slice]
+    tau_rt_ps_records = tau_rt_ps_records[idx_slice]
+    epsilon_ps_records = epsilon_ps_records[idx_slice]
+    tau_diff = tau_diff[idx_slice]
+    tau_ref_ps_records = tau_ref_ps_records[idx_slice]
+
+    print("tau_diff", np.std(tau_diff))
+    print("tau_rt", np.std(tau_rt_ps_records))
+    print("epsilon_diff: ", np.std(epsilon_ps_records - tau_ref_ps_records))
+    print("tau_ref", np.std(tau_ref_ps_records))
+    print("diff", np.std(epsilon_ps_records - tau_ref_ps_records))
+
+    # t_s = (point_records - point_records[0]) * 1e-12
+    # tau_ps_records = epsilon_ps_records
+    # valid_tau = np.isfinite(t_s) & np.isfinite(tau_ps_records)
+    # if np.count_nonzero(valid_tau) < 2:
+    #     raise ValueError("At least two finite tau points are required for detrending.")
+    # linear_fit = np.polyfit(t_s[valid_tau], tau_ps_records[valid_tau], 1)
+    # fluctuations1_ps = tau_ps_records[valid_tau] - np.polyval(linear_fit, t_s[valid_tau])
+    # std_ps = np.std(fluctuations1_ps)
+    # print(f"Detrended standard deviation: {std_ps:.6f} ps")
+    # t_s = (point_records - point_records[0]) * 1e-12
+    # valid_ref = np.isfinite(t_s) & np.isfinite(tau_ref_ps_records)
+    # if np.count_nonzero(valid_ref) < 2:
+    #     raise ValueError("At least two finite reference points are required for detrending.")
+    # linear_fit = np.polyfit(t_s[valid_ref], tau_ref_ps_records[valid_ref], 1)
+    # fluctuations2_ps = tau_ref_ps_records[valid_ref] - np.polyval(linear_fit, t_s[valid_ref])
+    # std_ps = np.std(fluctuations2_ps)
+    # print(f"Detrended standard deviation: {std_ps:.6f} ps")
+
+    # fig4, ax5 = plt.subplots()
+    # ax5.plot(
+    #     point_records[valid_tau] * 1e-12,
+    #     fluctuations1_ps,
+    #     "o-",
+    #     color="tab:orange",
+    #     label=r"$\tau$",
+    # )
+    # ax5.plot(
+    #     point_records[valid_ref] * 1e-12,
+    #     fluctuations2_ps,
+    #     "o-",
+    #     color="tab:red",
+    #     label=r"$\epsilon_{diff}$",
+    # )
+    # ax5.set_xlabel("Record Points (s)")
+    # ax5.set_ylabel("Time (ps)")
+    # ax5.grid(True)
+    # ax5.legend()
