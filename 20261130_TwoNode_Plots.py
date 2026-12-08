@@ -179,8 +179,17 @@ plt.plot(
 
 # plt.xscale("log")
 plt.yscale("log")
-plt.xlabel("Link Length (m)", fontsize=12)
+plt.xlabel("Link Length (km)", fontsize=12)
 plt.ylabel("TDEV (ps)", fontsize=12)
+
+ax = plt.gca()
+ax.set_xticks([0, 5000, 10000, 15000])
+ax.set_xticklabels(["0", "5", "10", "15"], fontsize=12)
+ax.xaxis.set_minor_locator(NullLocator())
+ax.set_yticks([1.0, 1.5, 2.0])
+ax.set_yticklabels(["1.0", "1.5", "2.0"], fontsize=12)
+ax.yaxis.set_minor_locator(NullLocator())
+plt.grid(True, which="both", ls="--", alpha=0.7)
 # plt.legend(fontsize=10)
 
 

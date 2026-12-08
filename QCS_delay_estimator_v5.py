@@ -39,10 +39,11 @@ __all__ = _QCS_ANALYZER_PUBLIC_API
 # MODE = "Process"
 # MODE = "Truncate"
 # MODE = "Trace"
-# MODE = "Trace_readonly"
-MODE = "Trace_print"
+MODE = "Trace_readonly"
+# MODE = "Trace_print"
 # MODE = "G2"
 # MODE = "Freq_Test"
+# MODE = "TCSPC"
 
 
 if __name__ == "__main__":
@@ -58,6 +59,70 @@ if __name__ == "__main__":
     elif MODE == "Trace_print":
         results = load_dict_npz()
         qcs_print(results)
+    elif MODE == "TCSPC":
+        t1_ps, ch1, t2_ps, ch2, filename = load_timetag_sep()
+        print(r"Data import complete.")
+
+        t2_ps = t2_ps[ch2==7]
+        t2_ps = t2_ps - t2_ps[0]
+        photon_times_ps = t2_ps
+
+        period_ps = 1280/33 * 40
+        phase_ps = (photon_times_ps - photon_times_ps[0]) % period_ps
+
+        hist, edges = np.histogram(
+            phase_ps,
+            bins=500,
+            range=(0, period_ps),
+        )
+        bin_centers_ns = (edges[:-1] + edges[1:]) / 2 * 1e-3
+
+        plt.figure()
+        plt.plot(bin_centers_ns, hist)
+        plt.xlabel("Time within 100 ns period (ns)")
+        plt.ylabel("Photon counts per bin")
+        plt.grid(True)
+        plt.tight_layout()
+        # plt.show()
+
+        from scipy.ndimage import gaussian_filter1d
+
+        # Combined jitter in ps RMS
+        sigma_snspd_ps = 47.0 / (2 * np.sqrt(2 * np.log(2)))  # FWHM → RMS
+        sigma_tagger_ps = 8.0
+        sigma_total_ps = np.hypot(sigma_snspd_ps, sigma_tagger_ps)
+
+        bin_width_ps = edges[1] - edges[0]
+        sigma_bins = sigma_total_ps / bin_width_ps
+
+        # Iterative Poisson deconvolution with periodic boundaries.
+        measured = hist.astype(float)
+        estimate = np.full_like(measured, max(measured.mean(), 1e-12))
+
+        iterations = 100
+        for _ in range(iterations):
+            blurred = gaussian_filter1d(estimate, sigma_bins, mode="wrap")
+            ratio = measured / np.maximum(blurred, 1e-12)
+            estimate *= gaussian_filter1d(ratio, sigma_bins, mode="wrap")
+
+        # Check the reconstruction by applying the timing response again.
+        reconvolved = gaussian_filter1d(estimate, sigma_bins, mode="wrap")
+        time_ns = (edges[:-1] + edges[1:]) / 2 * 1e-3
+
+        print("Bin width:", edges[1] - edges[0], "ps")
+        print("Jitter sigma:", sigma_total_ps, "ps")
+        print("Gaussian sigma:", sigma_bins, "bins")
+
+        plt.figure()
+        plt.plot(time_ns, measured, label="Measured", alpha=0.7)
+        plt.plot(time_ns, estimate, label="Deconvolved")
+        plt.plot(time_ns, reconvolved, "--", label="Reconvolved")
+        plt.xlabel("Time within folding period (ns)")
+        plt.ylabel("Counts per bin")
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+        plt.show()
     else:
         t1_ps, ch1, t2_ps, ch2, filename = load_timetag_sep()
         print(r"Data import complete.")
@@ -141,8 +206,8 @@ if __name__ == "__main__":
                 # tau_rt_ps_init=49216_000,
                 # tau_ps_init=49347_000,
                 # tau_rt_ps_init=98400_000,
-                tau_ps_init=78710_000,
-                tau_rt_ps_init=157420_000,
+                # tau_ps_init=78710_000,
+                # tau_rt_ps_init=157420_000,
         
                 fit_curve="g2calib_2",
                 time_bin_ps_init=10,
