@@ -39,11 +39,11 @@ __all__ = _QCS_ANALYZER_PUBLIC_API
 # MODE = "Process"
 # MODE = "Truncate"
 # MODE = "Trace"
-MODE = "Trace_readonly"
+# MODE = "Trace_readonly"
 # MODE = "Trace_print"
 # MODE = "G2"
 # MODE = "Freq_Test"
-# MODE = "TCSPC"
+MODE = "TCSPC"
 
 
 if __name__ == "__main__":
