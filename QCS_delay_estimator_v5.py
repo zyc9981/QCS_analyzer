@@ -33,6 +33,7 @@ from qcs_analyzer.freq_test import (
     plot_photon_virtual_clock,
     scan_photon_virtual_clock_ppm,
 )
+from qcs_analyzer.tcspc_waveform import fit_tcspc_waveform
 
 __all__ = _QCS_ANALYZER_PUBLIC_API
 
@@ -67,19 +68,20 @@ if __name__ == "__main__":
         t2_ps = t2_ps - t2_ps[0]
         photon_times_ps = t2_ps
 
-        period_ps = 1280/33 * 40
+        period_ps = 1280/33 * 8
+        N_0 = 4
+        N_1 = 4
         phase_ps = (photon_times_ps - photon_times_ps[0]) % period_ps
 
-        hist, edges = np.histogram(
-            phase_ps,
-            bins=500,
-            range=(0, period_ps),
-        )
+        # Use 1 ps bins; the final bin may be shorter than 1 ps.
+        edges = np.arange(0, period_ps, 1.0)
+        edges = np.append(edges, period_ps)
+        hist, edges = np.histogram(phase_ps, bins=edges)
         bin_centers_ns = (edges[:-1] + edges[1:]) / 2 * 1e-3
 
         plt.figure()
         plt.plot(bin_centers_ns, hist)
-        plt.xlabel("Time within 100 ns period (ns)")
+        plt.xlabel("Time within folding period (ns)")
         plt.ylabel("Photon counts per bin")
         plt.grid(True)
         plt.tight_layout()
@@ -92,11 +94,16 @@ if __name__ == "__main__":
         sigma_tagger_ps = 8.0
         sigma_total_ps = np.hypot(sigma_snspd_ps, sigma_tagger_ps)
 
-        bin_width_ps = edges[1] - edges[0]
+        # Circular Gaussian filtering requires equal bins across the period.
+        uniform_bins = max(1, round(period_ps))
+        measured, uniform_edges = np.histogram(
+            phase_ps, bins=uniform_bins, range=(0, period_ps)
+        )
+        bin_width_ps = uniform_edges[1] - uniform_edges[0]
         sigma_bins = sigma_total_ps / bin_width_ps
 
         # Iterative Poisson deconvolution with periodic boundaries.
-        measured = hist.astype(float)
+        measured = measured.astype(float)
         estimate = np.full_like(measured, max(measured.mean(), 1e-12))
 
         iterations = 100
@@ -107,21 +114,54 @@ if __name__ == "__main__":
 
         # Check the reconstruction by applying the timing response again.
         reconvolved = gaussian_filter1d(estimate, sigma_bins, mode="wrap")
-        time_ns = (edges[:-1] + edges[1:]) / 2 * 1e-3
+        time_ns = (uniform_edges[:-1] + uniform_edges[1:]) / 2 * 1e-3
 
-        print("Bin width:", edges[1] - edges[0], "ps")
+        print("Histogram bin width: 1 ps (final bin may be shorter)")
+        print("Deconvolution bin width:", bin_width_ps, "ps")
         print("Jitter sigma:", sigma_total_ps, "ps")
         print("Gaussian sigma:", sigma_bins, "bins")
 
-        plt.figure()
-        plt.plot(time_ns, measured, label="Measured", alpha=0.7)
-        plt.plot(time_ns, estimate, label="Deconvolved")
-        plt.plot(time_ns, reconvolved, "--", label="Reconvolved")
-        plt.xlabel("Time within folding period (ns)")
-        plt.ylabel("Counts per bin")
-        plt.legend()
-        plt.grid(True)
-        plt.tight_layout()
+        # Set these to the known repeating transmitter pattern and symbol time.
+        fit_pattern = [0] * N_0 + [1] * N_1
+        fit_symbol_time_ps = 1280 / 33
+        fit_level_0 = 0.0
+        fit_level_1 = 1.0
+        fit_period_ps = len(fit_pattern) * fit_symbol_time_ps
+        fit_bin_width_ps = 1.0
+        fit_bins = max(1, round(fit_period_ps / fit_bin_width_ps))
+        fit_phase_ps = photon_times_ps % fit_period_ps
+        fit_hist, fit_edges = np.histogram(
+            fit_phase_ps, bins=fit_bins, range=(0, fit_period_ps)
+        )
+        fit_result = fit_tcspc_waveform(
+            fit_hist, fit_edges, fit_pattern, fit_symbol_time_ps, sigma_total_ps,
+            level_0=fit_level_0, level_1=fit_level_1,
+        )
+        print(f"Fitted 10–90% rise/fall: {fit_result['rise_fall_10_90_ps']:.3f} ps")
+        print(f"Fitted phase: {fit_result['phase_ps']:.3f} ps")
+
+        fig_fit, axes_fit = plt.subplots(2, 1, sharex=True)
+        fit_time_ns = fit_result["time_ps"] * 1e-3
+        axes_fit[0].step(fit_time_ns, fit_hist, where="mid", label="Measured")
+        axes_fit[0].plot(fit_time_ns, fit_result["fitted_counts"], label="Fitted TCSPC")
+        axes_fit[0].set_ylabel("Counts per bin")
+        axes_fit[0].legend()
+        axes_fit[0].grid(True)
+        axes_fit[1].plot(fit_time_ns, fit_result["reconstructed_waveform"])
+        axes_fit[1].set_xlabel("Time within pattern (ns)")
+        axes_fit[1].set_ylabel("Relative optical rate")
+        axes_fit[1].grid(True)
+        fig_fit.tight_layout()
+
+        # plt.figure()
+        # plt.plot(time_ns, measured, label="Measured", alpha=0.7)
+        # plt.plot(time_ns, estimate, label="Deconvolved")
+        # plt.plot(time_ns, reconvolved, "--", label="Reconvolved")
+        # plt.xlabel("Time within folding period (ns)")
+        # plt.ylabel("Counts per bin")
+        # plt.legend()
+        # plt.grid(True)
+        # plt.tight_layout()
         plt.show()
     else:
         t1_ps, ch1, t2_ps, ch2, filename = load_timetag_sep()
