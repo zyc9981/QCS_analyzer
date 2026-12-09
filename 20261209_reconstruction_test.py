@@ -17,7 +17,7 @@ level_0 = 0.0
 level_1 = 1.0
 
 symbol_time_ps = 40.0
-optical_rise_fall_10_90_ps = 20.0  # Shared raised-cosine 10–90% transition time.
+optical_rise_fall_10_90_ps = 10.0  # Shared raised-cosine 10–90% transition time.
 bin_width_ps = 1.0
 snspd_jitter_fwhm_ps = 47.0
 tagger_jitter_rms_ps = 8.0
