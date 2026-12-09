@@ -22,7 +22,7 @@ from qcs_analyzer import __all__ as _QCS_ANALYZER_PUBLIC_API
 from qcs_analyzer.analysis import g2_process_sep, timetag_correction_sep
 from qcs_analyzer.io import load_timetag, load_timetag_sep, timetag_to_h5_TTXonly
 from qcs_analyzer.results import save_time_dependent_results, save_dict_npz, load_dict_npz
-from qcs_analyzer.qcs_kernal import qcs_plot, qcs_kernal_sep_readonly
+from qcs_analyzer.qcs_kernal import qcs_plot, qcs_kernal_sep_readonly, qcs_plot_20261208
 from qcs_analyzer.allan_deviation import (
     allan_deviation_estimator_sep,
     allan_deviation_estimator_single_channel,
@@ -39,7 +39,8 @@ __all__ = _QCS_ANALYZER_PUBLIC_API
 # MODE = "Process"
 # MODE = "Truncate"
 # MODE = "Trace_readonly"
-MODE = "Trace_plot"
+# MODE = "Trace_plot"
+MODE = "Trace_plot_20261208"
 # MODE = "G2"
 # MODE = "Freq_Test"
 
@@ -55,6 +56,10 @@ if __name__ == "__main__":
     elif MODE == "Trace_plot":
         qcs_result = load_dict_npz()  # Select the saved NPZ file in a dialog.
         qcs_plot(qcs_result)
+    elif MODE == "Trace_plot_20261208":
+        qcs_result = load_dict_npz()
+        qcs_result2 = load_dict_npz()
+        qcs_plot_20261208(qcs_result, qcs_result2)
     else:
         t1_ps, ch1, t2_ps, ch2, t3_ps, ch3, filename = load_timetag_sep(
             include_node2=True

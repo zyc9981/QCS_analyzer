@@ -730,3 +730,118 @@ def qcs_plot(results):
     plt.show()
 
     return {"figure1": fig1, "figure2": fig2, "figure3": fig3}
+
+
+def qcs_plot_20261208(results, results2):
+    """Plot saved traces using the same figures as the read-only kernel."""
+    
+    point_records = results["center"]
+    tau1_ps_records = results["tau1"]
+    tau2_ps_records = results["tau2"]
+    tau1_rt_ps_records = results["tau1_rt"]
+    tau2_rt_ps_records = results["tau2_rt"]
+    tau1_ref_ps_records = results["tau1_ref"]
+    tau2_ref_ps_records = results["tau2_ref"]
+    epsilon1_ps_records = results["epsilon1"]
+    epsilon2_ps_records = results["epsilon2"]
+
+    point_records2 = results2["center"]
+    tau3_ps_records = results2["tau"]
+    tau3_rt_ps_records = results2["tau_rt"]
+    tau3_ref_ps_records = results2["tau_ref"]
+    epsilon3_ps_records = results2["epsilon"]
+
+    # Fig1: one way details
+    fig1, axes = plt.subplots(2, 1, sharex=True, figsize=(10, 7))
+    time_s = point_records * 1e-12
+
+    for ax, tau, tau_ref, node in (
+        (axes[0], tau1_ps_records, tau1_ref_ps_records, 1),
+        (axes[1], tau2_ps_records, tau2_ref_ps_records, 2),
+    ):
+        tau_diff = tau - tau_ref
+        ax.plot(time_s, tau - tau[0], "o-", color="#7FA6C4",
+                label=rf"$\tau_{node}$", ms=2)
+        ax.plot(time_s, tau_ref - tau_ref[0], "o-", color="#D9A080",
+                label=rf"$\tau_{{{node},\mathrm{{ref}}}}$", ms=2)
+        ax.plot(time_s, tau_diff - tau_diff[0], "o-", color="#8FB39A",
+                label=rf"$\tau_{{{node},\mathrm{{diff}}}}$", ms=2)
+        ax.set_ylabel("Time Offset (ps)")
+        ax.grid(True)
+        ax.legend()
+
+    axes[1].set_xlabel("Time (s)")
+    fig1.tight_layout()
+
+
+    # Fig2: two way details
+    fig2, axes = plt.subplots(2, 1, sharex=True, figsize=(10, 7))
+    time_s = point_records * 1e-12
+    
+    for ax, tau, node in (
+        (axes[0], tau1_rt_ps_records, 1),
+        (axes[1], tau2_rt_ps_records, 2),
+    ):
+        # tau_diff = tau - tau_ref
+        ax.plot(time_s, tau - tau[0], "o-", color="#7FA6C4",
+                label=rf"$\tau_{{{node},\mathrm{{RT}}}}$", ms=2)
+        # ax.plot(time_s, tau_ref - tau_ref[0], "o-", color="#D9A080",
+        #         label=rf"$\tau_{{{node},\mathrm{{ref}}}}$")
+        # ax.plot(time_s, tau_diff - tau_diff[0], "o-", color="#8FB39A",
+        #         label=rf"$\tau_{{{node},\mathrm{{diff}}}}$")
+        ax.set_ylabel("Time Offset (ps)")
+        ax.grid(True)
+        ax.legend()
+    
+    axes[1].set_xlabel("Time (s)")
+    fig2.tight_layout()
+
+
+    # Fig3: summaries
+    fig3, axes = plt.subplots(3, 1, sharex=True, figsize=(10, 7))
+    time_s = point_records * 1e-12
+    time_s2 = point_records2 * 1e-12
+    
+    for ax, T, tau, tau_ref, epsilon, node in (
+        (axes[0], time_s, tau1_ps_records, tau1_ref_ps_records, epsilon1_ps_records, 1),
+        (axes[1], time_s, tau2_ps_records, tau2_ref_ps_records, epsilon2_ps_records, 2),
+        (axes[2], time_s2, tau3_ps_records, tau3_ref_ps_records, epsilon3_ps_records, 3),
+    ):
+        tau_diff = tau - tau_ref
+        epsilon_diff = epsilon - tau_ref
+        ax.plot(T, tau - np.mean(tau), "-", color="#569FD6",
+                        label=rf"$\tau_{node}$", lw=1.25)
+        ax.plot(T, epsilon_diff - np.mean(epsilon_diff), "-", color="#D87474",
+                        label=rf"$\epsilon_{{{node},\mathrm{{diff}}}}$", lw=1.5)
+        # ax.plot(time_s, tau - np.mean(tau), "o-", color="#569FD6",
+        #         label=rf"$\tau_{node}$", ms=2)
+        # ax.plot(time_s, tau_ref - tau_ref[0], "o-", color="#D9A080",
+        #         label=rf"$\tau_{{{node},\mathrm{{ref}}}}$")
+        # ax.plot(time_s, tau_diff - np.mean(tau_diff), "o-", color="#8FB39A",
+        #         label=rf"$\tau_{{{node},\mathrm{{diff}}}}$", ms=2)
+        # ax.plot(time_s, epsilon_diff - np.mean(epsilon_diff), "o-", color="#D87474",
+        #         label=rf"$\epsilon_{{{node},\mathrm{{diff}}}}$", ms=2)
+        ax.set_xlim(0, 300)
+        ax.set_ylabel("Time Offset (ps)")
+        ax.set_ylim(-15, 15)
+        ax.grid(True)
+        ax.legend()
+    
+    axes[2].set_xlabel("Time (s)")
+    fig3.tight_layout()
+
+
+    print("tau1_diff", np.std(tau1_ps_records - tau1_ref_ps_records))
+    print("tau2_diff", np.std(tau2_ps_records - tau2_ref_ps_records))
+    print("tau3_diff", np.std(tau3_ps_records - tau3_ref_ps_records))
+    print("epsilon1_diff", np.std(epsilon1_ps_records - tau1_ref_ps_records))
+    print("epsilon2_diff", np.std(epsilon2_ps_records - tau2_ref_ps_records))
+    print("epsilon3_diff", np.std(epsilon3_ps_records - tau3_ref_ps_records))
+    print("tau1_ref", np.std(tau1_ref_ps_records))
+    print("tau2_ref", np.std(tau2_ref_ps_records))
+    print("tau3_ref", np.std(tau3_ref_ps_records))
+
+    plt.show()
+    fig3.savefig("20261208_4nodes.png", dpi=600, bbox_inches="tight")
+
+    return {"figure1": fig1, "figure2": fig2, "figure3": fig3}
