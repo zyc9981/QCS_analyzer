@@ -36,11 +36,11 @@ from qcs_analyzer.freq_test import (
 
 __all__ = _QCS_ANALYZER_PUBLIC_API
 
-# MODE = "Process"
+MODE = "Process"
 # MODE = "Truncate"
 # MODE = "Trace_readonly"
 # MODE = "Trace_plot"
-MODE = "Trace_plot_20261208"
+# MODE = "Trace_plot_20261208"
 # MODE = "G2"
 # MODE = "Freq_Test"
 
